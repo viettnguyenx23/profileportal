@@ -1,0 +1,1000 @@
+const CFG = window.PORTAL_APP_CONFIG || {};
+const CHUNK_SIZE = 8 * 1024 * 1024; // 8MB (multiple of 256KB)
+const SMALL_FALLBACK_MAX = 15 * 1024 * 1024; // 15MB
+const SKIP_NAMES = new Set([".ds_store", "thumbs.db", "desktop.ini"]);
+
+const state = {
+  token: sessionStorage.getItem("locker_token") || "",
+  user: null,
+  branches: [],
+  branchStats: [],
+  docTypes: [],
+  statuses: [],
+  selectedBranch: null,
+  tvbhList: [],
+  selectedTvbh: null,
+  lockerDocType: "",
+  globalMode: false,
+  currentDocs: [],
+  drawerDoc: null,
+  uploadQueue: [], // [{ file, subfolderPath }]
+};
+
+const $ = (id) => document.getElementById(id);
+
+function showToast(msg) {
+  const el = $("toast");
+  el.textContent = msg;
+  el.classList.remove("hidden");
+  clearTimeout(el._timer);
+  el._timer = setTimeout(() => el.classList.add("hidden"), 3200);
+}
+
+async function gasCall(action, payload = {}) {
+  const apiUrl = (CFG.GAS_API_URL || "").trim();
+  if (!apiUrl) {
+    throw new Error("Chưa cấu hình GAS_API_URL trong file config.js");
+  }
+  const body = Object.assign({ action }, payload);
+  if (state.token && !body.token) body.token = state.token;
+
+  const res = await fetch(apiUrl, {
+    method: "POST",
+    headers: { "Content-Type": "text/plain;charset=utf-8" },
+    body: JSON.stringify(body),
+  });
+  const data = await res.json().catch(() => ({ ok: false, error: "Phản hồi không hợp lệ từ server" }));
+  if (!data.ok) {
+    if (data.status === 401 && action !== "login") {
+      sessionStorage.removeItem("locker_token");
+      state.token = "";
+      showLogin();
+    }
+    const err = new Error(data.error || "Có lỗi xảy ra");
+    err.data = data;
+    throw err;
+  }
+  return data;
+}
+
+function escapeHtml(str) {
+  return String(str || "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function formatBytes(bytes) {
+  if (!bytes) return "0 B";
+  const units = ["B", "KB", "MB", "GB"];
+  let i = 0;
+  let val = bytes;
+  while (val >= 1024 && i < units.length - 1) {
+    val /= 1024;
+    i++;
+  }
+  return `${val.toFixed(i === 0 ? 0 : 1)} ${units[i]}`;
+}
+
+function initials(name) {
+  const parts = String(name || "U").trim().split(/\s+/);
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+}
+
+function statusInfo(code) {
+  return state.statuses.find((s) => s.code === code) || { code, label: code, color: "muted" };
+}
+
+function docTypeLabel(code) {
+  const f = state.docTypes.find((d) => d.code === code);
+  return f ? f.label : code;
+}
+
+function roleLabel(role) {
+  return { admin: "Admin", accountant: "Kế toán", manager: "Quản lý", tvbh: "TVBH" }[role] || role;
+}
+
+function closeSidebarMobile() {
+  $("sidebar").classList.remove("open");
+  $("sidebar-backdrop").classList.add("hidden");
+}
+
+function showLogin() {
+  $("login-view").classList.remove("hidden");
+  $("app-view").classList.add("hidden");
+}
+
+function showApp(bootData) {
+  state.user = bootData.user;
+  state.branches = bootData.branches || [];
+  state.docTypes = bootData.doc_types || [];
+  state.statuses = bootData.statuses || [];
+
+  $("login-view").classList.add("hidden");
+  $("app-view").classList.remove("hidden");
+
+  $("user-avatar").textContent = initials(state.user.full_name);
+  $("user-name-label").textContent = state.user.full_name;
+  $("user-role-label").textContent = `${state.user.user_name} · ${roleLabel(state.user.role)}`;
+
+  const badge = $("drive-badge");
+  if (state.user.role === "admin") {
+    badge.textContent = "Google Drive · Tạo thư mục";
+    badge.classList.add("clickable");
+    badge.onclick = () => openModal("sync-modal");
+  } else {
+    badge.textContent = "Google Drive 24/7";
+    badge.classList.remove("clickable");
+    badge.onclick = null;
+  }
+
+  populateSelects();
+
+  if (state.user.role === "tvbh") {
+    $("global-search-panel").classList.add("hidden");
+    $("btn-quick-search").classList.add("hidden");
+    const b = state.branches[0] || { code: state.user.primary_branch, name: state.user.primary_branch };
+    renderSidebar();
+    openTvbhLocker(b, { user_name: state.user.user_name, full_name: state.user.full_name });
+  } else {
+    $("global-search-panel").classList.remove("hidden");
+    $("btn-quick-search").classList.remove("hidden");
+    loadBranchesView();
+  }
+}
+
+function renderSidebar() {
+  const nav = $("sidebar-nav");
+  if (state.user.role === "tvbh") {
+    nav.innerHTML = `
+      <div class="nav-section-label">Không gian làm việc</div>
+      <button class="nav-item active" onclick="openMyLocker()">
+        <span class="nav-item-left"><span>Tủ đồ của tôi</span></span>
+      </button>
+      <button class="nav-item" onclick="openUploadModal()">
+        <span class="nav-item-left"><span>+ Tải hồ sơ / thư mục</span></span>
+      </button>
+      <div class="nav-lock-card">
+        <strong>Thư mục riêng tư</strong>
+        Bạn chỉ có quyền xem, tải lên và quản lý hồ sơ trong đúng thư mục của mình.
+      </div>`;
+    return;
+  }
+
+  const branchItems = (state.branchStats.length ? state.branchStats : state.branches)
+    .map((b) => {
+      const active = state.selectedBranch && state.selectedBranch.code === b.code && !state.globalMode;
+      const pending = b.pending_count || 0;
+      return `
+        <button class="nav-item ${active ? "active" : ""}" onclick="selectBranch('${b.code}');closeSidebarMobile()">
+          <span class="nav-item-left"><span>${escapeHtml(b.short_name || b.name)}</span></span>
+          ${pending ? `<span class="nav-badge">${pending}</span>` : ""}
+        </button>`;
+    })
+    .join("");
+
+  nav.innerHTML = `
+    <div class="nav-section-label">Điều hướng</div>
+    <button class="nav-item ${!state.selectedBranch && !state.globalMode ? "active" : ""}" onclick="loadBranchesView();closeSidebarMobile()">
+      <span class="nav-item-left"><span>8 Chi nhánh</span></span>
+    </button>
+    <button class="nav-item ${state.globalMode ? "active" : ""}" onclick="triggerGlobalSearch();closeSidebarMobile()">
+      <span class="nav-item-left"><span>Tìm kiếm toàn hệ thống</span></span>
+    </button>
+    <div class="nav-section-label">Chi nhánh được cấp</div>
+    ${branchItems}`;
+}
+
+function populateSelects() {
+  $("global-branch").innerHTML =
+    `<option value="">Tất cả chi nhánh</option>` +
+    state.branches.map((b) => `<option value="${b.code}">${escapeHtml(b.name)}</option>`).join("");
+
+  $("global-doctype").innerHTML =
+    `<option value="">Tất cả loại</option>` +
+    state.docTypes.map((d) => `<option value="${d.code}">${escapeHtml(d.label)}</option>`).join("");
+
+  const stOpts =
+    `<option value="">Tất cả trạng thái</option>` +
+    state.statuses.map((s) => `<option value="${s.code}">${escapeHtml(s.label)}</option>`).join("");
+  $("global-status").innerHTML = stOpts;
+  $("locker-status").innerHTML = stOpts;
+
+  $("drawer-status").innerHTML = state.statuses
+    .map((s) => `<option value="${s.code}">${escapeHtml(s.label)}</option>`)
+    .join("");
+
+  renderUploadDocTypePills();
+}
+
+function renderUploadDocTypePills() {
+  const current = $("up-doctype").value || "CLAIM";
+  $("up-doctype-pills").innerHTML = state.docTypes
+    .map(
+      (d) =>
+        `<button type="button" class="pill ${current === d.code ? "active" : ""}" onclick="selectUploadDocType('${d.code}')">${escapeHtml(d.label)}</button>`
+    )
+    .join("");
+}
+
+function selectUploadDocType(code) {
+  $("up-doctype").value = code;
+  renderUploadDocTypePills();
+}
+
+function renderBreadcrumb() {
+  const bc = $("breadcrumb");
+  if (state.user.role === "tvbh") {
+    const bName = state.selectedBranch ? state.selectedBranch.name : "";
+    bc.innerHTML = `<span>Tủ đồ cá nhân</span>${bName ? `<span>/</span><strong>${escapeHtml(bName)}</strong>` : ""}`;
+    return;
+  }
+  const parts = [`<a onclick="loadBranchesView()">8 Chi nhánh</a>`];
+  if (state.globalMode) {
+    parts.push(`<span>/</span><strong>Tìm kiếm toàn hệ thống</strong>`);
+  } else if (state.selectedBranch) {
+    parts.push(`<span>/</span><a onclick="selectBranch('${state.selectedBranch.code}')">${escapeHtml(state.selectedBranch.name)}</a>`);
+    if (state.selectedTvbh) {
+      parts.push(`<span>/</span><strong>${escapeHtml(state.selectedTvbh.full_name)}</strong>`);
+    }
+  }
+  bc.innerHTML = parts.join(" ");
+}
+
+function renderKpiStrip(items) {
+  const strip = $("kpi-strip");
+  if (!items || !items.length) {
+    strip.classList.add("hidden");
+    return;
+  }
+  const total = items.length;
+  const pending = items.filter((d) => d.status === "MOI_NOP").length;
+  const missing = items.filter((d) => d.status === "THIEU_HO_SO").length;
+  const approved = items.filter((d) => d.status === "DU_HO_SO").length;
+
+  strip.innerHTML = `
+    <div class="kpi-card" onclick="filterByKpi('')"><div class="kpi-label">Tổng hồ sơ</div><div class="kpi-value">${total}</div></div>
+    <div class="kpi-card" onclick="filterByKpi('MOI_NOP')"><div class="kpi-label">Mới nộp</div><div class="kpi-value" style="color:var(--blue)">${pending}</div></div>
+    <div class="kpi-card" onclick="filterByKpi('THIEU_HO_SO')"><div class="kpi-label">Thiếu hồ sơ</div><div class="kpi-value" style="color:var(--amber)">${missing}</div></div>
+    <div class="kpi-card" onclick="filterByKpi('DU_HO_SO')"><div class="kpi-label">Đủ hồ sơ</div><div class="kpi-value" style="color:var(--green)">${approved}</div></div>`;
+  strip.classList.remove("hidden");
+}
+
+function filterByKpi(statusCode) {
+  if (state.globalMode) {
+    $("global-status").value = statusCode;
+    loadDocuments();
+  } else if (state.selectedTvbh) {
+    $("locker-status").value = statusCode;
+    loadDocuments();
+  }
+}
+
+async function loadBranchesView() {
+  if (state.user.role === "tvbh") return openMyLocker();
+  state.globalMode = false;
+  state.selectedBranch = null;
+  state.selectedTvbh = null;
+  $("branches-section").classList.remove("hidden");
+  $("tvbh-section").classList.add("hidden");
+  $("locker-section").classList.add("hidden");
+  $("kpi-strip").classList.add("hidden");
+  $("btn-global-clear").classList.add("hidden");
+
+  const data = await gasCall("branches");
+  state.branchStats = data.branches || [];
+  renderSidebar();
+  renderBreadcrumb();
+
+  $("branches-grid").innerHTML = state.branchStats
+    .map(
+      (b) => `
+      <div class="branch-card" onclick="selectBranch('${b.code}')">
+        <div class="branch-code">CHI NHÁNH ${b.code}</div>
+        <div class="branch-name">${escapeHtml(b.name)}</div>
+        <div class="branch-stats">
+          <span class="badge badge-muted">${b.total_files} file</span>
+          ${b.pending_count ? `<span class="badge badge-blue">${b.pending_count} mới nộp</span>` : ""}
+          ${b.missing_count ? `<span class="badge badge-amber">${b.missing_count} thiếu HS</span>` : ""}
+          ${b.approved_count ? `<span class="badge badge-green">${b.approved_count} đủ HS</span>` : ""}
+        </div>
+      </div>`
+    )
+    .join("");
+}
+
+async function selectBranch(branchCode) {
+  if (state.user.role === "tvbh") return openMyLocker();
+  state.globalMode = false;
+  state.selectedTvbh = null;
+  const data = await gasCall("branch_tvbh", { branch_code: branchCode });
+  state.selectedBranch = data.branch;
+  state.tvbhList = data.tvbh_list || [];
+
+  $("branches-section").classList.add("hidden");
+  $("tvbh-section").classList.remove("hidden");
+  $("locker-section").classList.add("hidden");
+  $("kpi-strip").classList.add("hidden");
+  $("tvbh-section-title").textContent = `${data.branch.name} — Tủ đồ TVBH (${state.tvbhList.length})`;
+  $("tvbh-filter-input").value = "";
+  $("tvbh-only-pending").checked = false;
+  renderSidebar();
+  renderBreadcrumb();
+  renderTvbhGrid(state.tvbhList);
+}
+
+function renderTvbhGrid(list) {
+  const grid = $("tvbh-grid");
+  if (!list.length) {
+    grid.innerHTML = `<div class="empty-state"><p>Không tìm thấy TVBH nào phù hợp.</p></div>`;
+    return;
+  }
+  grid.innerHTML = list
+    .map(
+      (t) => `
+      <button class="tvbh-btn" onclick="openTvbhLockerByCode('${escapeHtml(t.user_name)}')">
+        <div class="avatar-circle">${initials(t.full_name)}</div>
+        <div class="tvbh-info">
+          <div class="tvbh-name">${escapeHtml(t.full_name)}</div>
+          <div class="tvbh-code">Mã Cyber: ${escapeHtml(t.user_name)}</div>
+          <div class="tvbh-counts">
+            <span class="badge badge-muted">${t.total_files} file</span>
+            ${t.pending_count ? `<span class="badge badge-blue">${t.pending_count} mới</span>` : ""}
+            ${t.missing_count ? `<span class="badge badge-amber">${t.missing_count} thiếu</span>` : ""}
+          </div>
+        </div>
+      </button>`
+    )
+    .join("");
+}
+
+function applyTvbhFilters() {
+  const q = $("tvbh-filter-input").value.trim().toLowerCase();
+  const onlyPending = $("tvbh-only-pending").checked;
+  const filtered = state.tvbhList.filter((t) => {
+    if (onlyPending && !t.pending_count) return false;
+    if (q && !t.full_name.toLowerCase().includes(q) && !t.user_name.toLowerCase().includes(q)) return false;
+    return true;
+  });
+  renderTvbhGrid(filtered);
+}
+
+function openTvbhLockerByCode(username) {
+  const person = state.tvbhList.find((t) => t.user_name === username) || { user_name: username, full_name: username };
+  openTvbhLocker(state.selectedBranch, person);
+}
+
+function openMyLocker() {
+  const b = state.branches[0] || { code: state.user.primary_branch, name: state.user.primary_branch };
+  openTvbhLocker(b, { user_name: state.user.user_name, full_name: state.user.full_name });
+}
+
+async function openTvbhLocker(branch, tvbh) {
+  state.globalMode = false;
+  state.selectedBranch = branch;
+  state.selectedTvbh = tvbh;
+  state.lockerDocType = "";
+
+  $("branches-section").classList.add("hidden");
+  $("tvbh-section").classList.add("hidden");
+  $("locker-section").classList.remove("hidden");
+  $("locker-avatar").textContent = initials(tvbh.full_name);
+  $("locker-title").textContent = `Tủ đồ: ${tvbh.full_name} (${tvbh.user_name})`;
+  $("locker-subtitle").textContent = branch ? branch.name : "";
+  $("locker-q").value = "";
+  $("locker-status").value = "";
+
+  const canUpload =
+    state.user.role === "admin" ||
+    state.user.role === "manager" ||
+    state.user.user_name.toLowerCase() === tvbh.user_name.toLowerCase();
+  $("btn-open-upload").classList.toggle("hidden", !canUpload);
+
+  const driveBtn = $("btn-open-drive");
+  if (state.user.role !== "tvbh" && tvbh.drive_folder_link) {
+    driveBtn.href = tvbh.drive_folder_link;
+    driveBtn.classList.remove("hidden");
+  } else {
+    driveBtn.classList.add("hidden");
+  }
+
+  renderSidebar();
+  renderBreadcrumb();
+  renderDocTypePills();
+  await loadDocuments();
+}
+
+function renderDocTypePills() {
+  const all = [{ code: "", label: "Tất cả" }, ...state.docTypes];
+  $("doctype-pills").innerHTML = all
+    .map(
+      (d) =>
+        `<button class="pill ${state.lockerDocType === d.code ? "active" : ""}" onclick="setLockerDocType('${d.code}')">${escapeHtml(d.label)}</button>`
+    )
+    .join("");
+}
+
+function setLockerDocType(code) {
+  state.lockerDocType = code;
+  renderDocTypePills();
+  loadDocuments();
+}
+
+async function triggerGlobalSearch() {
+  if (state.user.role === "tvbh") return;
+  state.globalMode = true;
+  state.selectedBranch = null;
+  state.selectedTvbh = null;
+  $("branches-section").classList.add("hidden");
+  $("tvbh-section").classList.add("hidden");
+  $("locker-section").classList.remove("hidden");
+  $("locker-avatar").textContent = "TK";
+  $("btn-open-upload").classList.add("hidden");
+  $("btn-open-drive").classList.add("hidden");
+  $("btn-global-clear").classList.remove("hidden");
+  $("locker-title").textContent = "Kết quả tìm kiếm hồ sơ";
+  $("locker-subtitle").textContent = "Tìm trên các chi nhánh bạn được phân quyền";
+  renderSidebar();
+  renderBreadcrumb();
+  await loadDocuments();
+}
+
+async function loadDocuments() {
+  const payload = {};
+  if (state.globalMode) {
+    payload.q = $("global-q").value.trim();
+    payload.branch_code = $("global-branch").value;
+    payload.doc_type = $("global-doctype").value;
+    payload.status = $("global-status").value;
+  } else {
+    if (state.selectedBranch) payload.branch_code = state.selectedBranch.code;
+    if (state.selectedTvbh) payload.tvbh_username = state.selectedTvbh.user_name;
+    if (state.lockerDocType) payload.doc_type = state.lockerDocType;
+    payload.q = $("locker-q").value.trim();
+    payload.status = $("locker-status").value;
+  }
+
+  const data = await gasCall("list_documents", payload);
+  state.currentDocs = data.items || [];
+  renderKpiStrip(state.currentDocs);
+  renderDocTable(state.currentDocs);
+}
+
+function copyVin(vin) {
+  if (!vin) return;
+  navigator.clipboard?.writeText(vin);
+  showToast(`Đã copy VIN: ${vin}`);
+}
+
+function renderDocTable(items) {
+  const tbody = $("doc-tbody");
+  const empty = $("doc-empty");
+  if (!items.length) {
+    tbody.innerHTML = "";
+    empty.classList.remove("hidden");
+    return;
+  }
+  empty.classList.add("hidden");
+  const isAccountant = state.user.role === "accountant" || state.user.role === "admin";
+  const isTvbh = state.user.role === "tvbh";
+
+  tbody.innerHTML = items
+    .map((doc) => {
+      const st = statusInfo(doc.status);
+      const canDelete =
+        state.user.role === "admin" ||
+        (doc.tvbh_username.toLowerCase() === state.user.user_name.toLowerCase() && doc.status !== "DU_HO_SO");
+      const created = (doc.created_at || "").slice(0, 16).replace("T", " ");
+
+      const statusCell = isAccountant
+        ? `<div class="status-editor">
+             <select id="st-${doc.id}" onchange="saveDocStatus(${doc.id})">
+               ${state.statuses
+                 .map((s) => `<option value="${s.code}" ${s.code === doc.status ? "selected" : ""}>${escapeHtml(s.label)}</option>`)
+                 .join("")}
+             </select>
+             <input id="note-${doc.id}" type="text" value="${escapeHtml(doc.accountant_note)}" placeholder="Ghi chú kế toán..." onkeydown="if(event.key==='Enter')saveDocStatus(${doc.id})" onblur="saveDocStatus(${doc.id})" />
+           </div>`
+        : `<span class="badge badge-${st.color}">${escapeHtml(st.label)}</span>
+           ${doc.accountant_note ? `<div class="muted" style="margin-top:4px">${escapeHtml(doc.accountant_note)}</div>` : ""}`;
+
+      return `
+        <tr>
+          <td><span class="badge badge-indigo">${escapeHtml(docTypeLabel(doc.doc_type))}</span></td>
+          <td>
+            <div><strong>${escapeHtml(doc.original_filename)}</strong></div>
+            ${doc.subfolder_path ? `<div class="folder-tag">📁 ${escapeHtml(doc.subfolder_path)}</div>` : ""}
+            <div class="muted">${formatBytes(doc.file_size)}${doc.note ? " · " + escapeHtml(doc.note) : ""}</div>
+          </td>
+          <td>${doc.vin ? `<span class="vin-chip" onclick="copyVin('${escapeHtml(doc.vin)}')" title="Bấm để copy VIN">${escapeHtml(doc.vin)}</span>` : "—"}</td>
+          <td>${escapeHtml(doc.customer_name || "—")}</td>
+          <td>
+            <div>${escapeHtml(doc.tvbh_fullname)}</div>
+            <div class="muted">${escapeHtml(doc.tvbh_username)}</div>
+          </td>
+          <td class="muted">${escapeHtml(created)}</td>
+          <td>${statusCell}</td>
+          <td>
+            <div class="actions-cell">
+              <button class="btn btn-outline btn-sm" onclick="openDrawer(${doc.id})">Xem</button>
+              <button class="btn btn-primary btn-sm" onclick="downloadDoc(${doc.id})">Tải về</button>
+              ${!isTvbh && doc.drive_web_link ? `<a class="btn btn-outline btn-sm" href="${escapeHtml(doc.drive_web_link)}" target="_blank" rel="noopener">Drive</a>` : ""}
+              ${canDelete ? `<button class="btn btn-ghost btn-sm" onclick="deleteDoc(${doc.id})">Xóa</button>` : ""}
+            </div>
+          </td>
+        </tr>`;
+    })
+    .join("");
+}
+
+function base64ToBlobUrl(b64, contentType) {
+  const bin = atob(b64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return URL.createObjectURL(new Blob([bytes], { type: contentType || "application/octet-stream" }));
+}
+
+async function downloadDoc(docId) {
+  try {
+    showToast("Đang tải file...");
+    const data = await gasCall("download_file", { doc_id: docId });
+    const url = base64ToBlobUrl(data.data_base64, data.content_type);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = data.filename || "document";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+  } catch (err) {
+    if (err.data && err.data.too_large && err.data.drive_web_link) {
+      window.open(err.data.drive_web_link, "_blank", "noopener");
+    } else {
+      showToast(err.message);
+    }
+  }
+}
+
+async function openDrawer(docId) {
+  const doc = state.currentDocs.find((d) => d.id === docId);
+  if (!doc) return;
+  state.drawerDoc = doc;
+
+  $("drawer-title").textContent = doc.original_filename;
+  $("drawer-subtitle").textContent = `${docTypeLabel(doc.doc_type)} · ${formatBytes(doc.file_size)}`;
+  $("drawer-meta").innerHTML = `
+    <div class="meta-item"><span>Số khung (VIN)</span><strong>${escapeHtml(doc.vin || "—")}</strong></div>
+    <div class="meta-item"><span>Khách hàng</span><strong>${escapeHtml(doc.customer_name || "—")}</strong></div>
+    <div class="meta-item"><span>TVBH</span><strong>${escapeHtml(doc.tvbh_fullname)} (${escapeHtml(doc.tvbh_username)})</strong></div>
+    <div class="meta-item"><span>Thư mục / Ghi chú</span><strong>${escapeHtml(doc.subfolder_path || doc.note || "—")}</strong></div>`;
+
+  const isAccountant = state.user.role === "accountant" || state.user.role === "admin";
+  $("drawer-accountant-box").classList.toggle("hidden", !isAccountant);
+  if (isAccountant) {
+    $("drawer-status").value = doc.status;
+    $("drawer-note").value = doc.accountant_note || "";
+  }
+
+  $("drawer-download").onclick = () => downloadDoc(doc.id);
+  const driveEl = $("drawer-drive");
+  if (state.user.role !== "tvbh" && doc.drive_web_link) {
+    driveEl.href = doc.drive_web_link;
+    driveEl.classList.remove("hidden");
+  } else {
+    driveEl.classList.add("hidden");
+  }
+
+  const box = $("drawer-preview-box");
+  if (/\.(pdf|png|jpg|jpeg|webp)$/i.test(doc.original_filename)) {
+    box.innerHTML = `<div class="empty-state"><p>Đang tải bản xem trước...</p></div>`;
+    $("preview-drawer").classList.remove("hidden");
+    try {
+      const data = await gasCall("download_file", { doc_id: doc.id });
+      const url = base64ToBlobUrl(data.data_base64, data.content_type);
+      if (/\.pdf$/i.test(doc.original_filename)) {
+        box.innerHTML = `<iframe src="${url}"></iframe>`;
+      } else {
+        box.innerHTML = `<img src="${url}" alt="${escapeHtml(doc.original_filename)}" />`;
+      }
+    } catch (err) {
+      box.innerHTML = `<div class="empty-state"><p>${escapeHtml(err.message)}</p></div>`;
+    }
+  } else {
+    box.innerHTML = `<div class="empty-state"><p>Định dạng này không hỗ trợ xem trực tiếp. Bấm <strong>Tải file về</strong>.</p></div>`;
+    $("preview-drawer").classList.remove("hidden");
+  }
+}
+
+function closeDrawer() {
+  $("preview-drawer").classList.add("hidden");
+  $("drawer-preview-box").innerHTML = "";
+  state.drawerDoc = null;
+}
+
+async function saveDocStatus(docId, fromDrawer = false) {
+  const status = fromDrawer ? $("drawer-status").value : $(`st-${docId}`).value;
+  const accountant_note = fromDrawer ? $("drawer-note").value : $(`note-${docId}`).value;
+  try {
+    await gasCall("update_status", { doc_id: docId, status, accountant_note });
+    showToast("Đã cập nhật trạng thái hồ sơ");
+    await loadDocuments();
+  } catch (err) {
+    showToast(err.message);
+  }
+}
+
+async function deleteDoc(docId) {
+  if (!confirm("Bạn chắc chắn muốn xóa hồ sơ này?")) return;
+  try {
+    await gasCall("delete_document", { doc_id: docId });
+    showToast("Đã xóa hồ sơ");
+    await loadDocuments();
+  } catch (err) {
+    showToast(err.message);
+  }
+}
+
+function openModal(id) { $(id).classList.remove("hidden"); }
+function closeModal(id) { $(id).classList.add("hidden"); }
+
+function openUploadModal() {
+  $("upload-error").classList.add("hidden");
+  $("upload-progress-wrap").classList.add("hidden");
+  $("upload-form").reset();
+  $("up-doctype").value = "CLAIM";
+  state.uploadQueue = [];
+  renderUploadDocTypePills();
+  renderUploadQueue();
+  openModal("upload-modal");
+}
+
+function addFilesToQueue(fileList, isFolderInput = false) {
+  for (const f of fileList) {
+    if (SKIP_NAMES.has(f.name.toLowerCase())) continue;
+    let subfolderPath = "";
+    if (isFolderInput && f.webkitRelativePath) {
+      const parts = f.webkitRelativePath.split("/");
+      parts.pop();
+      subfolderPath = parts.join("/");
+    }
+    state.uploadQueue.push({ file: f, subfolderPath });
+  }
+  renderUploadQueue();
+}
+
+async function traverseDropEntries(items) {
+  async function readEntry(entry, prefix) {
+    if (entry.isFile) {
+      await new Promise((resolve) => {
+        entry.file((f) => {
+          if (!SKIP_NAMES.has(f.name.toLowerCase())) {
+            state.uploadQueue.push({ file: f, subfolderPath: prefix });
+          }
+          resolve();
+        });
+      });
+    } else if (entry.isDirectory) {
+      const reader = entry.createReader();
+      const nextPrefix = prefix ? `${prefix}/${entry.name}` : entry.name;
+      await new Promise((resolve) => {
+        const readBatch = () => {
+          reader.readEntries(async (entries) => {
+            if (!entries.length) return resolve();
+            for (const ent of entries) await readEntry(ent, nextPrefix);
+            readBatch();
+          });
+        };
+        readBatch();
+      });
+    }
+  }
+  for (const item of items) {
+    const entry = item.webkitGetAsEntry ? item.webkitGetAsEntry() : null;
+    if (entry) await readEntry(entry, "");
+  }
+  renderUploadQueue();
+}
+
+function removeFromQueue(idx) {
+  state.uploadQueue.splice(idx, 1);
+  renderUploadQueue();
+}
+
+function renderUploadQueue() {
+  $("up-file-list").innerHTML = state.uploadQueue
+    .map(
+      (item, idx) => `
+      <div class="file-queue-item">
+        <span>${item.subfolderPath ? `📁 ${escapeHtml(item.subfolderPath)}/` : ""}${escapeHtml(item.file.name)} (${formatBytes(item.file.size)})</span>
+        <button type="button" class="btn-close" onclick="removeFromQueue(${idx})">✕</button>
+      </div>`
+    )
+    .join("");
+}
+
+function putChunk(uploadUrl, chunk, start, end, total, contentType) {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("PUT", uploadUrl, true);
+    xhr.setRequestHeader("Content-Type", contentType || "application/octet-stream");
+    xhr.setRequestHeader("Content-Range", `bytes ${start}-${end - 1}/${total}`);
+    xhr.onload = () => {
+      if (xhr.status === 308) return resolve({ done: false });
+      if (xhr.status === 200 || xhr.status === 201) {
+        try {
+          return resolve({ done: true, data: JSON.parse(xhr.responseText) });
+        } catch (e) {
+          return reject(e);
+        }
+      }
+      reject(new Error(`Google Drive PUT lỗi ${xhr.status}`));
+    };
+    xhr.onerror = () => reject(new Error("Lỗi kết nối khi upload lên Google Drive"));
+    xhr.send(chunk);
+  });
+}
+
+function fileToBase64(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const s = String(reader.result || "");
+      resolve(s.slice(s.indexOf(",") + 1));
+    };
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+
+async function uploadSingleItem(item, meta, onProgress) {
+  const { file, subfolderPath } = item;
+  const init = await gasCall("init_upload", {
+    branch_code: meta.branch_code,
+    doc_type: meta.doc_type,
+    tvbh_username: meta.tvbh_username,
+    filename: file.name,
+    file_size: file.size,
+    content_type: file.type || "application/octet-stream",
+    subfolder_path: subfolderPath,
+    origin: window.location.origin,
+  });
+
+  try {
+    let start = 0;
+    let driveFileId = "";
+    while (start < file.size) {
+      const end = Math.min(start + CHUNK_SIZE, file.size);
+      const chunk = file.slice(start, end);
+      const res = await putChunk(init.upload_url, chunk, start, end, file.size, file.type);
+      start = end;
+      onProgress(start / file.size);
+      if (res.done && res.data && res.data.id) driveFileId = res.data.id;
+    }
+    await gasCall("finalize_upload", {
+      drive_file_id: driveFileId,
+      target_folder_id: init.target_folder_id,
+      tvbh_folder_link: init.tvbh_folder_link,
+      clean_subfolder: init.clean_subfolder,
+      target_username: init.target_username,
+      target_fullname: init.target_fullname,
+      branch_code: meta.branch_code,
+      doc_type: meta.doc_type,
+      vin: meta.vin,
+      customer_name: meta.customer_name,
+      note: meta.note,
+    });
+  } catch (err) {
+    if (file.size <= SMALL_FALLBACK_MAX) {
+      const b64 = await fileToBase64(file);
+      await gasCall("upload_small", {
+        branch_code: meta.branch_code,
+        doc_type: meta.doc_type,
+        tvbh_username: meta.tvbh_username,
+        filename: file.name,
+        content_type: file.type || "application/octet-stream",
+        subfolder_path: subfolderPath,
+        vin: meta.vin,
+        customer_name: meta.customer_name,
+        note: meta.note,
+        data_base64: b64,
+      });
+      onProgress(1);
+    } else {
+      throw err;
+    }
+  }
+}
+
+document.addEventListener("DOMContentLoaded", async () => {
+  document.querySelectorAll("[data-close]").forEach((el) => {
+    el.addEventListener("click", () => closeModal(el.getAttribute("data-close")));
+  });
+
+  $("btn-toggle-pw").addEventListener("click", () => {
+    const inp = $("login-password");
+    inp.type = inp.type === "password" ? "text" : "password";
+  });
+
+  $("btn-menu-toggle").addEventListener("click", () => {
+    $("sidebar").classList.toggle("open");
+    $("sidebar-backdrop").classList.toggle("hidden");
+  });
+  $("sidebar-backdrop").addEventListener("click", closeSidebarMobile);
+
+  $("btn-close-drawer").addEventListener("click", closeDrawer);
+  $("drawer-backdrop").addEventListener("click", closeDrawer);
+  $("btn-drawer-save").addEventListener("click", () => {
+    if (state.drawerDoc) saveDocStatus(state.drawerDoc.id, true);
+  });
+
+  $("btn-quick-search").addEventListener("click", () => $("global-q").focus());
+  document.addEventListener("keydown", (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k" && state.user?.role !== "tvbh") {
+      e.preventDefault();
+      $("global-q").focus();
+    }
+  });
+
+  $("login-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    $("login-error").classList.add("hidden");
+    const btn = $("login-btn");
+    btn.disabled = true;
+    btn.textContent = "Đang xác thực...";
+    try {
+      const data = await gasCall("login", {
+        username: $("login-username").value.trim(),
+        password: $("login-password").value,
+      });
+      state.token = data.token;
+      sessionStorage.setItem("locker_token", data.token);
+      showApp(data);
+    } catch (err) {
+      $("login-error").textContent = err.message;
+      $("login-error").classList.remove("hidden");
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "Đăng nhập vào tủ đồ";
+    }
+  });
+
+  $("btn-logout").addEventListener("click", () => {
+    sessionStorage.removeItem("locker_token");
+    state.token = "";
+    showLogin();
+  });
+
+  $("btn-home").addEventListener("click", () => {
+    if (state.user?.role === "tvbh") openMyLocker();
+    else loadBranchesView();
+  });
+
+  $("tvbh-filter-input").addEventListener("input", applyTvbhFilters);
+  $("tvbh-only-pending").addEventListener("change", applyTvbhFilters);
+
+  $("btn-global-search").addEventListener("click", triggerGlobalSearch);
+  $("global-q").addEventListener("keydown", (e) => { if (e.key === "Enter") triggerGlobalSearch(); });
+  $("btn-global-clear").addEventListener("click", () => {
+    $("global-q").value = "";
+    $("global-branch").value = "";
+    $("global-doctype").value = "";
+    $("global-status").value = "";
+    loadBranchesView();
+  });
+
+  let lockerTimer;
+  $("locker-q").addEventListener("input", () => {
+    clearTimeout(lockerTimer);
+    lockerTimer = setTimeout(loadDocuments, 250);
+  });
+  $("locker-status").addEventListener("change", loadDocuments);
+
+  $("btn-open-upload").addEventListener("click", openUploadModal);
+  $("btn-pick-files").addEventListener("click", () => $("up-files").click());
+  $("btn-pick-folder").addEventListener("click", () => $("up-folder").click());
+
+  $("up-files").addEventListener("change", (e) => {
+    if (e.target.files.length) addFilesToQueue(e.target.files, false);
+    e.target.value = "";
+  });
+  $("up-folder").addEventListener("change", (e) => {
+    if (e.target.files.length) addFilesToQueue(e.target.files, true);
+    e.target.value = "";
+  });
+
+  const dz = $("dropzone");
+  dz.addEventListener("dragover", (e) => { e.preventDefault(); dz.classList.add("dragover"); });
+  dz.addEventListener("dragleave", () => dz.classList.remove("dragover"));
+  dz.addEventListener("drop", async (e) => {
+    e.preventDefault();
+    dz.classList.remove("dragover");
+    if (e.dataTransfer.items && e.dataTransfer.items.length) {
+      await traverseDropEntries(e.dataTransfer.items);
+    } else if (e.dataTransfer.files.length) {
+      addFilesToQueue(e.dataTransfer.files, false);
+    }
+  });
+
+  $("upload-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    $("upload-error").classList.add("hidden");
+    if (!state.uploadQueue.length) {
+      $("upload-error").textContent = "Vui lòng chọn hoặc kéo thả ít nhất 1 file/thư mục.";
+      $("upload-error").classList.remove("hidden");
+      return;
+    }
+
+    const meta = {
+      branch_code: state.selectedBranch.code,
+      doc_type: $("up-doctype").value,
+      vin: $("up-vin").value.trim().toUpperCase(),
+      customer_name: $("up-customer").value.trim(),
+      note: $("up-note").value.trim(),
+      tvbh_username: state.selectedTvbh ? state.selectedTvbh.user_name : "",
+    };
+
+    const btn = $("btn-submit-upload");
+    btn.disabled = true;
+    btn.textContent = "Đang tải lên...";
+    $("upload-progress-wrap").classList.remove("hidden");
+
+    try {
+      const total = state.uploadQueue.length;
+      for (let i = 0; i < total; i++) {
+        const item = state.uploadQueue[i];
+        await uploadSingleItem(item, meta, (pct) => {
+          const overall = Math.round(((i + pct) / total) * 100);
+          $("upload-progress-bar").style.width = `${overall}%`;
+          $("upload-progress-text").textContent = `Đang tải ${i + 1}/${total}: ${item.file.name} (${overall}%)`;
+        });
+      }
+      closeModal("upload-modal");
+      showToast(`Đã tải lên thành công ${total} file!`);
+      await loadDocuments();
+    } catch (err) {
+      $("upload-error").textContent = err.message;
+      $("upload-error").classList.remove("hidden");
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "Tải lên ngay";
+    }
+  });
+
+  $("btn-start-sync").addEventListener("click", async () => {
+    const btn = $("btn-start-sync");
+    btn.disabled = true;
+    $("sync-progress-wrap").classList.remove("hidden");
+    const includeDocTypes = $("chk-sync-doctypes").checked;
+    let offset = 0;
+    try {
+      while (true) {
+        const res = await gasCall("sync_folders", { include_doc_types: includeDocTypes, offset, batch_size: 15 });
+        const pct = res.total ? Math.round((res.done / res.total) * 100) : 100;
+        $("sync-progress-bar").style.width = `${pct}%`;
+        $("sync-progress-text").textContent = `Đã tạo ${res.done}/${res.total} TVBH (${pct}%)`;
+        if (res.finished) {
+          showToast("Đã tạo xong toàn bộ thư mục TVBH trên Drive!");
+          break;
+        }
+        offset = res.done;
+      }
+    } catch (err) {
+      $("sync-progress-text").textContent = "Lỗi: " + err.message;
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  if (state.token) {
+    try {
+      const meData = await gasCall("me");
+      showApp(meData);
+    } catch {
+      showLogin();
+    }
+  } else {
+    showLogin();
+  }
+});
