@@ -136,13 +136,25 @@
           <div class="search-row">
             <div class="search-input-wrap">
               <svg class="search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-              <input id="global-q" type="text" placeholder="Tìm theo Số khung (VIN), Tên khách hàng (không dấu vẫn ra), Tên TVBH, Tên file..." />
+              <input id="global-q" type="text" placeholder="Tìm theo Số khung (VIN), Tên khách hàng (không dấu), Tên TVBH, Tên bộ hồ sơ..." />
             </div>
             <select id="global-branch"><option value="">Tất cả chi nhánh</option></select>
             <select id="global-doctype"><option value="">Tất cả loại</option></select>
             <select id="global-status"><option value="">Tất cả trạng thái</option></select>
             <button id="btn-global-search" class="btn btn-primary">Tìm kiếm</button>
             <button id="btn-global-clear" class="btn btn-ghost hidden">Xóa lọc</button>
+          </div>
+          <div class="date-filter-row">
+            <span class="muted">Ngày chứng từ:</span>
+            <select id="global-date-mode" class="input-xs">
+              <option value="">Tất cả ngày</option>
+              <option value="day">Theo ngày</option>
+              <option value="month">Theo tháng</option>
+              <option value="year">Theo năm</option>
+            </select>
+            <input id="global-date-day" type="date" class="input-xs hidden" />
+            <input id="global-date-month" type="month" class="input-xs hidden" />
+            <select id="global-date-year" class="input-xs hidden"></select>
           </div>
         </section>
 
@@ -201,6 +213,15 @@
             <div class="filter-right">
               <input id="locker-q" type="text" class="input-sm" placeholder="Lọc VIN / Tên KH..." />
               <select id="locker-status"><option value="">Tất cả trạng thái</option></select>
+              <select id="locker-date-mode" class="input-xs">
+                <option value="">Tất cả ngày</option>
+                <option value="day">Theo ngày</option>
+                <option value="month">Theo tháng</option>
+                <option value="year">Theo năm</option>
+              </select>
+              <input id="locker-date-day" type="date" class="input-xs hidden" />
+              <input id="locker-date-month" type="month" class="input-xs hidden" />
+              <select id="locker-date-year" class="input-xs hidden"></select>
             </div>
           </div>
 
@@ -209,11 +230,11 @@
               <thead>
                 <tr>
                   <th>Loại</th>
-                  <th>Hồ sơ & Thư mục</th>
+                  <th>Thư mục hồ sơ</th>
+                  <th>Ngày chứng từ</th>
                   <th>Số khung (VIN)</th>
                   <th>Khách hàng</th>
                   <th>TVBH</th>
-                  <th>Ngày nộp</th>
                   <th>Trạng thái & Ghi chú KT</th>
                   <th>Thao tác</th>
                 </tr>
@@ -242,6 +263,10 @@
       </div>
       <div class="drawer-body">
         <div id="drawer-preview-box" class="preview-box"></div>
+        <div id="drawer-files-wrap" class="hidden">
+          <h4 class="drawer-sec-title">Giấy tờ trong thư mục</h4>
+          <div id="drawer-file-list" class="drawer-file-list"></div>
+        </div>
         <div id="drawer-meta" class="drawer-meta"></div>
         <div id="drawer-accountant-box" class="drawer-accountant hidden">
           <h4>Kiểm duyệt Kế toán</h4>
@@ -279,6 +304,16 @@
         </div>
         <div class="field-row">
           <div class="field">
+            <label for="up-doc-date">Ngày chứng từ *</label>
+            <input id="up-doc-date" type="date" required />
+          </div>
+          <div class="field">
+            <label for="up-bundle-name">Tên bộ hồ sơ</label>
+            <input id="up-bundle-name" type="text" placeholder="Tự lấy theo tên thư mục..." />
+          </div>
+        </div>
+        <div class="field-row">
+          <div class="field">
             <label for="up-vin">Số khung (VIN)</label>
             <input id="up-vin" type="text" placeholder="VD: RLLV..." style="text-transform:uppercase" />
           </div>
@@ -292,16 +327,17 @@
           <input id="up-note" type="text" placeholder="Ghi chú thêm (nếu có)" />
         </div>
         <div class="field">
-          <label>Tệp hoặc Thư mục đính kèm (hỗ trợ file lớn &gt;20MB tới 500MB) *</label>
+          <label>Chọn 1 thư mục lớn chứa tất cả giấy tờ (hỗ trợ file &gt;20MB tới 500MB) *</label>
           <div id="dropzone" class="dropzone">
-            <p>Kéo thả <strong>File</strong> hoặc <strong>Cả thư mục</strong> vào đây</p>
+            <p>Kéo thả <strong>1 thư mục hồ sơ</strong> vào đây</p>
             <div class="dropzone-actions">
-              <button type="button" id="btn-pick-files" class="btn btn-outline btn-sm">Chọn file</button>
-              <button type="button" id="btn-pick-folder" class="btn btn-outline btn-sm">Chọn cả thư mục</button>
+              <button type="button" id="btn-pick-folder" class="btn btn-primary btn-sm">📁 Chọn thư mục hồ sơ lớn</button>
+              <button type="button" id="btn-pick-files" class="btn btn-outline btn-sm">hoặc chọn nhiều file</button>
             </div>
-            <input id="up-files" type="file" multiple class="hidden" />
             <input id="up-folder" type="file" webkitdirectory directory multiple class="hidden" />
+            <input id="up-files" type="file" multiple class="hidden" />
           </div>
+          <div id="up-bundle-summary" class="bundle-summary-chip hidden"></div>
           <div id="up-file-list" class="file-queue"></div>
           <div id="upload-progress-wrap" class="progress-wrap hidden">
             <div class="progress-track"><div id="upload-progress-bar" class="progress-bar"></div></div>
