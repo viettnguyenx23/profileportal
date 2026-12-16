@@ -18,14 +18,25 @@ const state = {
   currentDocs: [],
   drawerDoc: null,
   uploadQueue: [], // [{ file, subfolderPath }]
+  activeRequests: 0,
+  cache: { branches: null, branchesAt: 0, tvbh: {} },
 };
 
 const $ = (id) => document.getElementById(id);
 
-function showToast(msg) {
+function showFileLoading(text = "Đang tải dữ liệu...") {
+  $("file-loading-text").textContent = text;
+  $("file-loading-bar").classList.remove("hidden");
+}
+
+function hideFileLoading() {
+  $("file-loading-bar").classList.add("hidden");
+}
+
+function showToast(msg, type = "info") {
   const el = $("toast");
   el.textContent = msg;
-  el.classList.remove("hidden");
+  el.className = "toast" + (type === "success" ? " toast-success" : type === "error" ? " toast-error" : "");
   clearTimeout(el._timer);
   el._timer = setTimeout(() => el.classList.add("hidden"), 3200);
 }
@@ -38,23 +49,32 @@ async function gasCall(action, payload = {}) {
   const body = Object.assign({ action }, payload);
   if (state.token && !body.token) body.token = state.token;
 
-  const res = await fetch(apiUrl, {
-    method: "POST",
-    headers: { "Content-Type": "text/plain;charset=utf-8" },
-    body: JSON.stringify(body),
-  });
-  const data = await res.json().catch(() => ({ ok: false, error: "Phản hồi không hợp lệ từ server" }));
-  if (!data.ok) {
-    if (data.status === 401 && action !== "login") {
-      sessionStorage.removeItem("locker_token");
-      state.token = "";
-      showLogin();
+  state.activeRequests++;
+  $("top-loader")?.classList.remove("hidden");
+  try {
+    const res = await fetch(apiUrl, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify(body),
+    });
+    const data = await res.json().catch(() => ({ ok: false, error: "Phản hồi không hợp lệ từ server" }));
+    if (!data.ok) {
+      if (data.status === 401 && action !== "login") {
+        sessionStorage.removeItem("locker_token");
+        state.token = "";
+        showLogin();
+      }
+      const err = new Error(data.error || "Có lỗi xảy ra");
+      err.data = data;
+      throw err;
     }
-    const err = new Error(data.error || "Có lỗi xảy ra");
-    err.data = data;
-    throw err;
+    return data;
+  } finally {
+    state.activeRequests = Math.max(0, state.activeRequests - 1);
+    if (state.activeRequests === 0) {
+      $("top-loader")?.classList.add("hidden");
+    }
   }
-  return data;
 }
 
 function escapeHtml(str) {
@@ -81,6 +101,23 @@ function initials(name) {
   const parts = String(name || "U").trim().split(/\s+/);
   if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
   return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+}
+
+function avatarColorClass(name) {
+  let hash = 0;
+  const s = String(name || "");
+  for (let i = 0; i < s.length; i++) hash = (hash * 31 + s.charCodeAt(i)) | 0;
+  return "av-" + (Math.abs(hash) % 6);
+}
+
+function fileExtBadge(filename) {
+  const ext = (String(filename || "").split(".").pop() || "").toLowerCase();
+  if (ext === "pdf") return `<span class="ext-badge ext-pdf">PDF</span>`;
+  if (["jpg", "jpeg", "png", "webp", "heic"].includes(ext)) return `<span class="ext-badge ext-img">IMG</span>`;
+  if (["xls", "xlsx", "csv"].includes(ext)) return `<span class="ext-badge ext-xls">XLS</span>`;
+  if (["doc", "docx"].includes(ext)) return `<span class="ext-badge ext-doc">DOC</span>`;
+  if (["zip", "rar", "7z"].includes(ext)) return `<span class="ext-badge ext-zip">ZIP</span>`;
+  return `<span class="ext-badge ext-other">FILE</span>`;
 }
 
 function statusInfo(code) {
@@ -283,43 +320,83 @@ async function loadBranchesView() {
   $("kpi-strip").classList.add("hidden");
   $("btn-global-clear").classList.add("hidden");
 
-  const data = await gasCall("branches");
-  state.branchStats = data.branches || [];
-  renderSidebar();
-  renderBreadcrumb();
+  const renderBranches = (list) => {
+    state.branchStats = list;
+    renderSidebar();
+    renderBreadcrumb();
+    $("branches-grid").innerHTML = list
+      .map((b) => {
+        const pct = b.total_files ? Math.round(((b.approved_count || 0) / b.total_files) * 100) : 0;
+        return `
+        <div class="branch-card fade-in" onclick="selectBranch('${b.code}')">
+          <div class="branch-code">CHI NHÁNH ${b.code}</div>
+          <div class="branch-name">${escapeHtml(b.name)}</div>
+          <div class="branch-stats">
+            <span class="badge badge-muted">${b.total_files} file</span>
+            ${b.pending_count ? `<span class="badge badge-blue">${b.pending_count} mới nộp</span>` : ""}
+            ${b.missing_count ? `<span class="badge badge-amber">${b.missing_count} thiếu HS</span>` : ""}
+            ${b.approved_count ? `<span class="badge badge-green">${b.approved_count} đủ HS</span>` : ""}
+          </div>
+          <div class="mini-progress" title="${pct}% đã duyệt đủ hồ sơ"><div class="mini-progress-fill" style="width:${pct}%"></div></div>
+        </div>`;
+      })
+      .join("");
+  };
 
-  $("branches-grid").innerHTML = state.branchStats
-    .map(
-      (b) => `
-      <div class="branch-card" onclick="selectBranch('${b.code}')">
-        <div class="branch-code">CHI NHÁNH ${b.code}</div>
-        <div class="branch-name">${escapeHtml(b.name)}</div>
-        <div class="branch-stats">
-          <span class="badge badge-muted">${b.total_files} file</span>
-          ${b.pending_count ? `<span class="badge badge-blue">${b.pending_count} mới nộp</span>` : ""}
-          ${b.missing_count ? `<span class="badge badge-amber">${b.missing_count} thiếu HS</span>` : ""}
-          ${b.approved_count ? `<span class="badge badge-green">${b.approved_count} đủ HS</span>` : ""}
-        </div>
-      </div>`
-    )
-    .join("");
+  if (state.cache.branches && Date.now() - state.cache.branchesAt < 30000) {
+    renderBranches(state.cache.branches);
+    gasCall("branches").then((d) => {
+      state.cache.branches = d.branches || [];
+      state.cache.branchesAt = Date.now();
+      if (!state.selectedBranch && !state.globalMode) renderBranches(state.cache.branches);
+    }).catch(() => {});
+    return;
+  }
+
+  $("branches-grid").innerHTML = Array(8).fill(`<div class="skeleton skel-card"></div>`).join("");
+  const data = await gasCall("branches");
+  state.cache.branches = data.branches || [];
+  state.cache.branchesAt = Date.now();
+  renderBranches(state.cache.branches);
 }
 
 async function selectBranch(branchCode) {
   if (state.user.role === "tvbh") return openMyLocker();
   state.globalMode = false;
   state.selectedTvbh = null;
-  const data = await gasCall("branch_tvbh", { branch_code: branchCode });
-  state.selectedBranch = data.branch;
-  state.tvbhList = data.tvbh_list || [];
-
   $("branches-section").classList.add("hidden");
   $("tvbh-section").classList.remove("hidden");
   $("locker-section").classList.add("hidden");
   $("kpi-strip").classList.add("hidden");
-  $("tvbh-section-title").textContent = `${data.branch.name} — Tủ đồ TVBH (${state.tvbhList.length})`;
   $("tvbh-filter-input").value = "";
   $("tvbh-only-pending").checked = false;
+
+  const cached = state.cache.tvbh[branchCode];
+  if (cached && Date.now() - cached.at < 30000) {
+    state.selectedBranch = cached.branch;
+    state.tvbhList = cached.list;
+    $("tvbh-section-title").textContent = `${cached.branch.name} — Tủ đồ TVBH (${cached.list.length})`;
+    renderSidebar();
+    renderBreadcrumb();
+    renderTvbhGrid(cached.list);
+    gasCall("branch_tvbh", { branch_code: branchCode }).then((d) => {
+      state.cache.tvbh[branchCode] = { branch: d.branch, list: d.tvbh_list || [], at: Date.now() };
+      if (state.selectedBranch?.code === branchCode && !state.selectedTvbh) {
+        state.tvbhList = d.tvbh_list || [];
+        renderTvbhGrid(state.tvbhList);
+      }
+    }).catch(() => {});
+    return;
+  }
+
+  $("tvbh-section-title").textContent = "Đang tải danh sách TVBH...";
+  $("tvbh-grid").innerHTML = Array(8).fill(`<div class="skeleton skel-card"></div>`).join("");
+  const data = await gasCall("branch_tvbh", { branch_code: branchCode });
+  state.selectedBranch = data.branch;
+  state.tvbhList = data.tvbh_list || [];
+  state.cache.tvbh[branchCode] = { branch: data.branch, list: state.tvbhList, at: Date.now() };
+
+  $("tvbh-section-title").textContent = `${data.branch.name} — Tủ đồ TVBH (${state.tvbhList.length})`;
   renderSidebar();
   renderBreadcrumb();
   renderTvbhGrid(state.tvbhList);
@@ -334,8 +411,8 @@ function renderTvbhGrid(list) {
   grid.innerHTML = list
     .map(
       (t) => `
-      <button class="tvbh-btn" onclick="openTvbhLockerByCode('${escapeHtml(t.user_name)}')">
-        <div class="avatar-circle">${initials(t.full_name)}</div>
+      <button class="tvbh-btn fade-in" onclick="openTvbhLockerByCode('${escapeHtml(t.user_name)}')">
+        <div class="avatar-circle ${avatarColorClass(t.full_name)}">${initials(t.full_name)}</div>
         <div class="tvbh-info">
           <div class="tvbh-name">${escapeHtml(t.full_name)}</div>
           <div class="tvbh-code">Mã Cyber: ${escapeHtml(t.user_name)}</div>
@@ -456,6 +533,11 @@ async function loadDocuments() {
     payload.status = $("locker-status").value;
   }
 
+  $("doc-empty").classList.add("hidden");
+  $("doc-tbody").innerHTML = Array(4)
+    .fill(`<tr><td colspan="8"><div class="skeleton skel-row"></div></td></tr>`)
+    .join("");
+
   const data = await gasCall("list_documents", payload);
   state.currentDocs = data.items || [];
   renderKpiStrip(state.currentDocs);
@@ -504,7 +586,10 @@ function renderDocTable(items) {
         <tr>
           <td><span class="badge badge-indigo">${escapeHtml(docTypeLabel(doc.doc_type))}</span></td>
           <td>
-            <div><strong>${escapeHtml(doc.original_filename)}</strong></div>
+            <button type="button" class="file-link-btn" onclick="openDrawer(${doc.id})" title="Bấm để xem file">
+              ${fileExtBadge(doc.original_filename)}
+              <span>${escapeHtml(doc.original_filename)}</span>
+            </button>
             ${doc.subfolder_path ? `<div class="folder-tag">📁 ${escapeHtml(doc.subfolder_path)}</div>` : ""}
             <div class="muted">${formatBytes(doc.file_size)}${doc.note ? " · " + escapeHtml(doc.note) : ""}</div>
           </td>
@@ -537,8 +622,9 @@ function base64ToBlobUrl(b64, contentType) {
 }
 
 async function downloadDoc(docId) {
+  const doc = state.currentDocs.find((d) => d.id === docId);
+  showFileLoading(`Đang tải dữ liệu${doc ? ": " + doc.original_filename : ""}...`);
   try {
-    showToast("Đang tải file...");
     const data = await gasCall("download_file", { doc_id: docId });
     const url = base64ToBlobUrl(data.data_base64, data.content_type);
     const a = document.createElement("a");
@@ -548,12 +634,15 @@ async function downloadDoc(docId) {
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 5000);
+    showToast("Đã tải file về máy", "success");
   } catch (err) {
     if (err.data && err.data.too_large && err.data.drive_web_link) {
       window.open(err.data.drive_web_link, "_blank", "noopener");
     } else {
-      showToast(err.message);
+      showToast(err.message, "error");
     }
+  } finally {
+    hideFileLoading();
   }
 }
 
@@ -588,8 +677,14 @@ async function openDrawer(docId) {
 
   const box = $("drawer-preview-box");
   if (/\.(pdf|png|jpg|jpeg|webp)$/i.test(doc.original_filename)) {
-    box.innerHTML = `<div class="empty-state"><p>Đang tải bản xem trước...</p></div>`;
+    box.innerHTML = `
+      <div class="drawer-loading-box">
+        <span class="spinner dark"></span>
+        <strong>Đang tải dữ liệu...</strong>
+        <div class="flb-track"><div class="flb-bar"></div></div>
+      </div>`;
     $("preview-drawer").classList.remove("hidden");
+    showFileLoading(`Đang tải dữ liệu: ${doc.original_filename}...`);
     try {
       const data = await gasCall("download_file", { doc_id: doc.id });
       const url = base64ToBlobUrl(data.data_base64, data.content_type);
@@ -600,6 +695,8 @@ async function openDrawer(docId) {
       }
     } catch (err) {
       box.innerHTML = `<div class="empty-state"><p>${escapeHtml(err.message)}</p></div>`;
+    } finally {
+      hideFileLoading();
     }
   } else {
     box.innerHTML = `<div class="empty-state"><p>Định dạng này không hỗ trợ xem trực tiếp. Bấm <strong>Tải file về</strong>.</p></div>`;

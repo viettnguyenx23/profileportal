@@ -10,6 +10,14 @@
   <link rel="stylesheet" href="./style.css" />
 </head>
 <body>
+  <div id="top-loader" class="top-loader hidden"></div>
+  <div id="file-loading-bar" class="file-loading-bar hidden">
+    <div class="flb-row">
+      <span class="spinner"></span>
+      <span id="file-loading-text">Đang tải dữ liệu...</span>
+    </div>
+    <div class="flb-track"><div class="flb-bar"></div></div>
+  </div>
   <!-- SPLIT-SCREEN LOGIN VIEW -->
   <div id="login-view" class="login-shell hidden">
     <div class="login-hero">
@@ -177,8 +185,14 @@
               </div>
             </div>
             <div class="locker-actions">
-              <a id="btn-open-drive" href="#" target="_blank" rel="noopener" class="btn btn-outline hidden">Mở thư mục Drive</a>
-              <button id="btn-open-upload" class="btn btn-primary hidden">Tải hồ sơ / thư mục lên</button>
+              <a id="btn-open-drive" href="#" target="_blank" rel="noopener" class="btn btn-outline hidden">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+                <span>Mở thư mục Drive</span>
+              </a>
+              <button id="btn-open-upload" class="btn btn-primary hidden">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                <span>Tải hồ sơ / thư mục lên</span>
+              </button>
             </div>
           </div>
 
