@@ -965,16 +965,21 @@ document.addEventListener("DOMContentLoaded", async () => {
   $("btn-start-sync").addEventListener("click", async () => {
     const btn = $("btn-start-sync");
     btn.disabled = true;
+    btn.textContent = "Đang tạo thư mục...";
     $("sync-progress-wrap").classList.remove("hidden");
+    $("sync-progress-bar").style.width = "3%";
+    $("sync-progress-text").textContent = "Đang kết nối Google Drive và tạo đợt đầu tiên...";
     const includeDocTypes = $("chk-sync-doctypes").checked;
     let offset = 0;
     try {
       while (true) {
-        const res = await gasCall("sync_folders", { include_doc_types: includeDocTypes, offset, batch_size: 15 });
+        const res = await gasCall("sync_folders", { include_doc_types: includeDocTypes, offset, batch_size: 5 });
         const pct = res.total ? Math.round((res.done / res.total) * 100) : 100;
-        $("sync-progress-bar").style.width = `${pct}%`;
+        $("sync-progress-bar").style.width = `${Math.max(pct, 5)}%`;
         $("sync-progress-text").textContent = `Đã tạo ${res.done}/${res.total} TVBH (${pct}%)`;
         if (res.finished) {
+          $("sync-progress-bar").style.width = "100%";
+          $("sync-progress-text").innerHTML = `✅ Đã tạo xong toàn bộ <strong>${res.total}</strong> TVBH! ${res.root_folder_link ? `<a href="${escapeHtml(res.root_folder_link)}" target="_blank" rel="noopener">Mở thư mục gốc trên Google Drive</a>` : ""}`;
           showToast("Đã tạo xong toàn bộ thư mục TVBH trên Drive!");
           break;
         }
@@ -984,6 +989,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       $("sync-progress-text").textContent = "Lỗi: " + err.message;
     } finally {
       btn.disabled = false;
+      btn.textContent = "Bắt đầu tạo thư mục";
     }
   });
 
