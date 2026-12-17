@@ -2,12 +2,15 @@ const CFG = window.PORTAL_APP_CONFIG || {};
 const CHUNK_SIZE = 8 * 1024 * 1024; // 8MB (multiple of 256KB)
 const SMALL_FALLBACK_MAX = 15 * 1024 * 1024; // 15MB
 const SKIP_NAMES = new Set([".ds_store", "thumbs.db", "desktop.ini"]);
+const BOOT_CACHE_KEY = "locker_boot_v2";
 
 const state = {
   token: sessionStorage.getItem("locker_token") || "",
   user: null,
   branches: [],
   branchStats: [],
+  tvbhByBranch: {},
+  allDocs: [],
   docTypes: [],
   statuses: [],
   selectedBranch: null,
@@ -19,7 +22,7 @@ const state = {
   drawerDoc: null,
   uploadQueue: [], // [{ file, subfolderPath }]
   activeRequests: 0,
-  cache: { branches: null, branchesAt: 0, tvbh: {} },
+  previewCache: new Map(),
 };
 
 const $ = (id) => document.getElementById(id);
@@ -61,6 +64,7 @@ async function gasCall(action, payload = {}) {
     if (!data.ok) {
       if (data.status === 401 && action !== "login") {
         sessionStorage.removeItem("locker_token");
+        sessionStorage.removeItem(BOOT_CACHE_KEY);
         state.token = "";
         showLogin();
       }
@@ -95,6 +99,60 @@ function formatBytes(bytes) {
     i++;
   }
   return `${val.toFixed(i === 0 ? 0 : 1)} ${units[i]}`;
+}
+
+function normalizeVn(text) {
+  if (!text) return "";
+  return String(text)
+    .replace(/đ/g, "d")
+    .replace(/Đ/g, "D")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim()
+    .replace(/\s+/g, " ");
+}
+
+function saveBootCache(data) {
+  try {
+    sessionStorage.setItem(BOOT_CACHE_KEY, JSON.stringify({
+      user: data.user,
+      branches: data.branches,
+      tvbh_by_branch: data.tvbh_by_branch,
+      documents: data.documents,
+      doc_types: data.doc_types,
+      statuses: data.statuses,
+    }));
+  } catch {}
+}
+
+function recomputeStatsFromDocs() {
+  const bMap = {};
+  for (const b of state.branches) {
+    bMap[b.code] = Object.assign({}, b, { total_files: 0, pending_count: 0, missing_count: 0, approved_count: 0 });
+  }
+  const tMap = {};
+  for (const d of state.allDocs) {
+    if (bMap[d.branch_code]) {
+      bMap[d.branch_code].total_files++;
+      if (d.status === "MOI_NOP") bMap[d.branch_code].pending_count++;
+      if (d.status === "THIEU_HO_SO") bMap[d.branch_code].missing_count++;
+      if (d.status === "DU_HO_SO") bMap[d.branch_code].approved_count++;
+    }
+    const key = `${d.branch_code}:${d.tvbh_username.toLowerCase()}`;
+    if (!tMap[key]) tMap[key] = { total_files: 0, pending_count: 0, missing_count: 0, approved_count: 0 };
+    tMap[key].total_files++;
+    if (d.status === "MOI_NOP") tMap[key].pending_count++;
+    if (d.status === "THIEU_HO_SO") tMap[key].missing_count++;
+    if (d.status === "DU_HO_SO") tMap[key].approved_count++;
+  }
+  state.branchStats = Object.values(bMap);
+  for (const bCode of Object.keys(state.tvbhByBranch)) {
+    state.tvbhByBranch[bCode] = (state.tvbhByBranch[bCode] || []).map((t) => {
+      const st = tMap[`${bCode}:${t.user_name.toLowerCase()}`] || { total_files: 0, pending_count: 0, missing_count: 0, approved_count: 0 };
+      return Object.assign({}, t, st);
+    });
+  }
 }
 
 function initials(name) {
@@ -172,11 +230,15 @@ function showLogin() {
   $("app-view").classList.add("hidden");
 }
 
-function showApp(bootData) {
+function showApp(bootData, isInitial = true) {
   state.user = bootData.user;
   state.branches = bootData.branches || [];
+  state.branchStats = bootData.branches || [];
+  state.tvbhByBranch = bootData.tvbh_by_branch || {};
+  state.allDocs = bootData.documents || [];
   state.docTypes = bootData.doc_types || [];
   state.statuses = bootData.statuses || [];
+  saveBootCache(bootData);
 
   $("login-view").classList.add("hidden");
   $("app-view").classList.remove("hidden");
@@ -203,11 +265,33 @@ function showApp(bootData) {
     $("btn-quick-search").classList.add("hidden");
     const b = state.branches[0] || { code: state.user.primary_branch, name: state.user.primary_branch };
     renderSidebar();
-    openTvbhLocker(b, { user_name: state.user.user_name, full_name: state.user.full_name });
+    if (isInitial || !state.selectedTvbh) {
+      openTvbhLocker(b, { user_name: state.user.user_name, full_name: state.user.full_name });
+    } else {
+      loadDocuments();
+    }
   } else {
     $("global-search-panel").classList.remove("hidden");
     $("btn-quick-search").classList.remove("hidden");
-    loadBranchesView();
+    if (isInitial) {
+      loadBranchesView();
+    } else if (state.globalMode || state.selectedTvbh) {
+      loadDocuments();
+    } else if (state.selectedBranch) {
+      selectBranch(state.selectedBranch.code);
+    } else {
+      loadBranchesView();
+    }
+  }
+}
+
+async function refreshData(showFeedback = true) {
+  try {
+    const data = await gasCall("bootstrap");
+    showApp(data, false);
+    if (showFeedback) showToast("Đã làm mới dữ liệu mới nhất", "success");
+  } catch (err) {
+    if (showFeedback) showToast(err.message, "error");
   }
 }
 
@@ -360,44 +444,25 @@ async function loadBranchesView() {
   $("kpi-strip").classList.add("hidden");
   $("btn-global-clear").classList.add("hidden");
 
-  const renderBranches = (list) => {
-    state.branchStats = list;
-    renderSidebar();
-    renderBreadcrumb();
-    $("branches-grid").innerHTML = list
-      .map((b) => {
-        const pct = b.total_files ? Math.round(((b.approved_count || 0) / b.total_files) * 100) : 0;
-        return `
-        <div class="branch-card fade-in" onclick="selectBranch('${b.code}')">
-          <div class="branch-code">CHI NHÁNH ${b.code}</div>
-          <div class="branch-name">${escapeHtml(b.name)}</div>
-          <div class="branch-stats">
-            <span class="badge badge-muted">${b.total_files} file</span>
-            ${b.pending_count ? `<span class="badge badge-blue">${b.pending_count} mới nộp</span>` : ""}
-            ${b.missing_count ? `<span class="badge badge-amber">${b.missing_count} thiếu HS</span>` : ""}
-            ${b.approved_count ? `<span class="badge badge-green">${b.approved_count} đủ HS</span>` : ""}
-          </div>
-          <div class="mini-progress" title="${pct}% đã duyệt đủ hồ sơ"><div class="mini-progress-fill" style="width:${pct}%"></div></div>
-        </div>`;
-      })
-      .join("");
-  };
-
-  if (state.cache.branches && Date.now() - state.cache.branchesAt < 30000) {
-    renderBranches(state.cache.branches);
-    gasCall("branches").then((d) => {
-      state.cache.branches = d.branches || [];
-      state.cache.branchesAt = Date.now();
-      if (!state.selectedBranch && !state.globalMode) renderBranches(state.cache.branches);
-    }).catch(() => {});
-    return;
-  }
-
-  $("branches-grid").innerHTML = Array(8).fill(`<div class="skeleton skel-card"></div>`).join("");
-  const data = await gasCall("branches");
-  state.cache.branches = data.branches || [];
-  state.cache.branchesAt = Date.now();
-  renderBranches(state.cache.branches);
+  renderSidebar();
+  renderBreadcrumb();
+  $("branches-grid").innerHTML = state.branchStats
+    .map((b) => {
+      const pct = b.total_files ? Math.round(((b.approved_count || 0) / b.total_files) * 100) : 0;
+      return `
+      <div class="branch-card fade-in" onclick="selectBranch('${b.code}')">
+        <div class="branch-code">CHI NHÁNH ${b.code}</div>
+        <div class="branch-name">${escapeHtml(b.name)}</div>
+        <div class="branch-stats">
+          <span class="badge badge-muted">${b.total_files} file</span>
+          ${b.pending_count ? `<span class="badge badge-blue">${b.pending_count} mới nộp</span>` : ""}
+          ${b.missing_count ? `<span class="badge badge-amber">${b.missing_count} thiếu HS</span>` : ""}
+          ${b.approved_count ? `<span class="badge badge-green">${b.approved_count} đủ HS</span>` : ""}
+        </div>
+        <div class="mini-progress" title="${pct}% đã duyệt đủ hồ sơ"><div class="mini-progress-fill" style="width:${pct}%"></div></div>
+      </div>`;
+    })
+    .join("");
 }
 
 async function selectBranch(branchCode) {
@@ -411,32 +476,11 @@ async function selectBranch(branchCode) {
   $("tvbh-filter-input").value = "";
   $("tvbh-only-pending").checked = false;
 
-  const cached = state.cache.tvbh[branchCode];
-  if (cached && Date.now() - cached.at < 30000) {
-    state.selectedBranch = cached.branch;
-    state.tvbhList = cached.list;
-    $("tvbh-section-title").textContent = `${cached.branch.name} — Tủ đồ TVBH (${cached.list.length})`;
-    renderSidebar();
-    renderBreadcrumb();
-    renderTvbhGrid(cached.list);
-    gasCall("branch_tvbh", { branch_code: branchCode }).then((d) => {
-      state.cache.tvbh[branchCode] = { branch: d.branch, list: d.tvbh_list || [], at: Date.now() };
-      if (state.selectedBranch?.code === branchCode && !state.selectedTvbh) {
-        state.tvbhList = d.tvbh_list || [];
-        renderTvbhGrid(state.tvbhList);
-      }
-    }).catch(() => {});
-    return;
-  }
+  const branchObj = state.branches.find((b) => b.code === branchCode) || { code: branchCode, name: branchCode };
+  state.selectedBranch = branchObj;
+  state.tvbhList = state.tvbhByBranch[branchCode] || [];
 
-  $("tvbh-section-title").textContent = "Đang tải danh sách TVBH...";
-  $("tvbh-grid").innerHTML = Array(8).fill(`<div class="skeleton skel-card"></div>`).join("");
-  const data = await gasCall("branch_tvbh", { branch_code: branchCode });
-  state.selectedBranch = data.branch;
-  state.tvbhList = data.tvbh_list || [];
-  state.cache.tvbh[branchCode] = { branch: data.branch, list: state.tvbhList, at: Date.now() };
-
-  $("tvbh-section-title").textContent = `${data.branch.name} — Tủ đồ TVBH (${state.tvbhList.length})`;
+  $("tvbh-section-title").textContent = `${branchObj.name} — Tủ đồ TVBH (${state.tvbhList.length})`;
   renderSidebar();
   renderBreadcrumb();
   renderTvbhGrid(state.tvbhList);
@@ -559,31 +603,51 @@ async function triggerGlobalSearch() {
 }
 
 async function loadDocuments() {
-  const payload = {};
+  let branchCode = "";
+  let tvbhUsername = "";
+  let docType = "";
+  let status = "";
+  let dateFilter = "";
+  let q = "";
+
   if (state.globalMode) {
-    payload.q = $("global-q").value.trim();
-    payload.branch_code = $("global-branch").value;
-    payload.doc_type = $("global-doctype").value;
-    payload.status = $("global-status").value;
-    payload.date_filter = getDateFilterValue("global");
+    q = $("global-q").value.trim();
+    branchCode = $("global-branch").value;
+    docType = $("global-doctype").value;
+    status = $("global-status").value;
+    dateFilter = getDateFilterValue("global");
   } else {
-    if (state.selectedBranch) payload.branch_code = state.selectedBranch.code;
-    if (state.selectedTvbh) payload.tvbh_username = state.selectedTvbh.user_name;
-    if (state.lockerDocType) payload.doc_type = state.lockerDocType;
-    payload.q = $("locker-q").value.trim();
-    payload.status = $("locker-status").value;
-    payload.date_filter = getDateFilterValue("locker");
+    if (state.selectedBranch) branchCode = state.selectedBranch.code;
+    if (state.selectedTvbh) tvbhUsername = state.selectedTvbh.user_name;
+    if (state.lockerDocType) docType = state.lockerDocType;
+    q = $("locker-q").value.trim();
+    status = $("locker-status").value;
+    dateFilter = getDateFilterValue("locker");
   }
 
-  $("doc-empty").classList.add("hidden");
-  $("doc-tbody").innerHTML = Array(4)
-    .fill(`<tr><td colspan="8"><div class="skeleton skel-row"></div></td></tr>`)
-    .join("");
+  const rawQ = q.toLowerCase();
+  const normQ = normalizeVn(q);
+  const filtered = state.allDocs.filter((d) => {
+    if (branchCode && d.branch_code !== branchCode) return false;
+    if (tvbhUsername && d.tvbh_username.toLowerCase() !== tvbhUsername.toLowerCase()) return false;
+    if (docType && d.doc_type !== docType) return false;
+    if (status && d.status !== status) return false;
+    if (dateFilter && String(d.doc_date || "").indexOf(dateFilter) !== 0) return false;
+    if (q) {
+      const hit =
+        String(d.vin || "").toLowerCase().includes(rawQ) ||
+        normalizeVn(d.customer_name || "").includes(normQ) ||
+        normalizeVn(d.tvbh_fullname || "").includes(normQ) ||
+        String(d.tvbh_username || "").toLowerCase().includes(rawQ) ||
+        String(d.original_filename || "").toLowerCase().includes(rawQ);
+      if (!hit) return false;
+    }
+    return true;
+  });
 
-  const data = await gasCall("list_documents", payload);
-  state.currentDocs = data.items || [];
-  renderKpiStrip(state.currentDocs);
-  renderDocTable(state.currentDocs);
+  state.currentDocs = filtered;
+  renderKpiStrip(filtered);
+  renderDocTable(filtered);
 }
 
 function copyVin(vin) {
@@ -697,6 +761,15 @@ async function previewBundleFile(docId, fileObj, idx) {
     box.innerHTML = `<div class="empty-state"><p>Định dạng <strong>${escapeHtml(fileObj.name)}</strong> không hỗ trợ xem trực tiếp. Bấm <strong>Tải về</strong> bên cạnh.</p></div>`;
     return;
   }
+  const cacheKey = `${docId}:${fileObj.id}`;
+  if (state.previewCache.has(cacheKey)) {
+    const cachedUrl = state.previewCache.get(cacheKey);
+    box.innerHTML = /\.pdf$/i.test(fileObj.name)
+      ? `<iframe src="${cachedUrl}"></iframe>`
+      : `<img src="${cachedUrl}" alt="${escapeHtml(fileObj.name)}" />`;
+    return;
+  }
+
   box.innerHTML = `
     <div class="drawer-loading-box">
       <span class="spinner dark"></span>
@@ -707,6 +780,12 @@ async function previewBundleFile(docId, fileObj, idx) {
   try {
     const data = await gasCall("download_file", { doc_id: docId, drive_file_id: fileObj.id });
     const url = base64ToBlobUrl(data.data_base64, data.content_type);
+    if (state.previewCache.size >= 20) {
+      const oldestKey = state.previewCache.keys().next().value;
+      URL.revokeObjectURL(state.previewCache.get(oldestKey));
+      state.previewCache.delete(oldestKey);
+    }
+    state.previewCache.set(cacheKey, url);
     if (/\.pdf$/i.test(fileObj.name)) {
       box.innerHTML = `<iframe src="${url}"></iframe>`;
     } else {
@@ -788,12 +867,27 @@ function closeDrawer() {
 async function saveDocStatus(docId, fromDrawer = false) {
   const status = fromDrawer ? $("drawer-status").value : $(`st-${docId}`).value;
   const accountant_note = fromDrawer ? $("drawer-note").value : $(`note-${docId}`).value;
+  const target = state.allDocs.find((d) => d.id === docId);
+  const prevStatus = target ? target.status : "";
+  const prevNote = target ? target.accountant_note : "";
+
+  if (target) {
+    target.status = status;
+    target.accountant_note = accountant_note;
+    recomputeStatsFromDocs();
+    loadDocuments();
+  }
   try {
     await gasCall("update_status", { doc_id: docId, status, accountant_note });
-    showToast("Đã cập nhật trạng thái hồ sơ");
-    await loadDocuments();
+    showToast("Đã cập nhật trạng thái hồ sơ", "success");
   } catch (err) {
-    showToast(err.message);
+    if (target) {
+      target.status = prevStatus;
+      target.accountant_note = prevNote;
+      recomputeStatsFromDocs();
+      loadDocuments();
+    }
+    showToast(err.message, "error");
   }
 }
 
@@ -801,10 +895,12 @@ async function deleteDoc(docId) {
   if (!confirm("Bạn chắc chắn muốn xóa hồ sơ này?")) return;
   try {
     await gasCall("delete_document", { doc_id: docId });
-    showToast("Đã xóa hồ sơ");
+    state.allDocs = state.allDocs.filter((d) => d.id !== docId);
+    recomputeStatsFromDocs();
+    showToast("Đã xóa hồ sơ", "success");
     await loadDocuments();
   } catch (err) {
-    showToast(err.message);
+    showToast(err.message, "error");
   }
 }
 
@@ -1046,9 +1142,12 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   $("btn-logout").addEventListener("click", () => {
     sessionStorage.removeItem("locker_token");
+    sessionStorage.removeItem(BOOT_CACHE_KEY);
     state.token = "";
     showLogin();
   });
+
+  $("btn-refresh-data")?.addEventListener("click", () => refreshData(true));
 
   $("btn-home").addEventListener("click", () => {
     if (state.user?.role === "tvbh") openMyLocker();
@@ -1146,19 +1245,39 @@ document.addEventListener("DOMContentLoaded", async () => {
     try {
       $("upload-progress-text").textContent = "Đang tạo thư mục bộ hồ sơ trên Google Drive...";
       const bundleInfo = await gasCall("init_bundle_upload", meta);
-      const uploadedFiles = [];
       const total = state.uploadQueue.length;
-      for (let i = 0; i < total; i++) {
-        const item = state.uploadQueue[i];
-        const fileRes = await uploadBundleFile(item, bundleInfo, (pct) => {
-          const overall = Math.round(((i + pct) / total) * 100);
-          $("upload-progress-bar").style.width = `${overall}%`;
-          $("upload-progress-text").textContent = `Đang tải ${i + 1}/${total}: ${item.file.name} (${overall}%)`;
-        });
-        uploadedFiles.push(fileRes);
+      const uploadedFiles = new Array(total);
+      const filePct = new Array(total).fill(0);
+      let completed = 0;
+      let nextIdx = 0;
+      const CONCURRENCY = Math.min(3, total);
+
+      const updateOverall = (lastName) => {
+        const sumPct = filePct.reduce((a, b) => a + b, 0);
+        const overall = Math.round((sumPct / total) * 100);
+        $("upload-progress-bar").style.width = `${overall}%`;
+        $("upload-progress-text").textContent = `Đang tải ${completed}/${total}: ${lastName} (${overall}%)`;
+      };
+
+      async function worker() {
+        while (true) {
+          const idx = nextIdx++;
+          if (idx >= total) break;
+          const item = state.uploadQueue[idx];
+          const res = await uploadBundleFile(item, bundleInfo, (pct) => {
+            filePct[idx] = pct;
+            updateOverall(item.file.name);
+          });
+          uploadedFiles[idx] = res;
+          filePct[idx] = 1;
+          completed++;
+          updateOverall(item.file.name);
+        }
       }
+
+      await Promise.all(Array.from({ length: CONCURRENCY }, () => worker()));
       $("upload-progress-text").textContent = "Đang hoàn tất lưu bộ hồ sơ...";
-      await gasCall("finalize_bundle", {
+      const fin = await gasCall("finalize_bundle", {
         bundle_folder_id: bundleInfo.bundle_folder_id,
         tvbh_folder_link: bundleInfo.tvbh_folder_link,
         target_username: bundleInfo.target_username,
@@ -1172,8 +1291,10 @@ document.addEventListener("DOMContentLoaded", async () => {
         note: meta.note,
         files: uploadedFiles,
       });
-      state.cache.branches = null;
-      state.cache.tvbh = {};
+      if (fin.document) {
+        state.allDocs.unshift(fin.document);
+        recomputeStatsFromDocs();
+      }
       closeModal("upload-modal");
       showToast(`Đã tải lên bộ hồ sơ (${total} file)!`, "success");
       await loadDocuments();
@@ -1218,12 +1339,19 @@ document.addEventListener("DOMContentLoaded", async () => {
   });
 
   if (state.token) {
+    let hydrated = false;
     try {
-      const meData = await gasCall("me");
-      showApp(meData);
-    } catch {
-      showLogin();
-    }
+      const cached = JSON.parse(sessionStorage.getItem(BOOT_CACHE_KEY) || "null");
+      if (cached && cached.user) {
+        showApp(cached, true);
+        hydrated = true;
+      }
+    } catch {}
+    gasCall("bootstrap")
+      .then((meData) => showApp(meData, !hydrated))
+      .catch(() => {
+        if (!hydrated) showLogin();
+      });
   } else {
     showLogin();
   }
