@@ -27,6 +27,19 @@ const state = {
 
 const $ = (id) => document.getElementById(id);
 
+const ICONS = {
+  grid: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>`,
+  search: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>`,
+  folder: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>`,
+  upload: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>`,
+  arrowRight: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>`,
+  chevronRight: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>`,
+  clock: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>`,
+  alert: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>`,
+  check: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>`,
+  files: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>`,
+};
+
 function showFileLoading(text = "Đang tải dữ liệu...") {
   $("file-loading-text").textContent = text;
   $("file-loading-bar").classList.remove("hidden");
@@ -249,15 +262,16 @@ function showApp(bootData, isInitial = true) {
 
   const badge = $("drive-badge");
   if (state.user.role === "admin") {
-    badge.textContent = "Google Drive · Tạo thư mục";
+    badge.innerHTML = `<span class="live-dot"></span>Google Drive · Tạo thư mục`;
     badge.classList.add("clickable");
     badge.onclick = () => openModal("sync-modal");
   } else {
-    badge.textContent = "Google Drive 24/7";
+    badge.innerHTML = `<span class="live-dot"></span>Google Drive 24/7`;
     badge.classList.remove("clickable");
     badge.onclick = null;
   }
 
+  renderWelcomeBanner();
   populateSelects();
 
   if (state.user.role === "tvbh") {
@@ -295,16 +309,34 @@ async function refreshData(showFeedback = true) {
   }
 }
 
+function renderWelcomeBanner() {
+  const el = $("welcome-banner");
+  if (!el || !state.user) return;
+  const h = new Date().getHours();
+  const greet = h < 11 ? "Chào buổi sáng" : h < 14 ? "Chào buổi trưa" : h < 18 ? "Chào buổi chiều" : "Chào buổi tối";
+  const sub = state.user.role === "tvbh"
+    ? "Tải lên và theo dõi tình trạng kiểm duyệt hồ sơ của bạn."
+    : "Chọn chi nhánh bên dưới hoặc tìm nhanh theo số khung VIN, tên khách hàng, ngày chứng từ.";
+  const todayStr = new Date().toLocaleDateString("vi-VN", { weekday: "long", day: "2-digit", month: "2-digit", year: "numeric" });
+  el.innerHTML = `
+    <div>
+      <h1>${greet}, ${escapeHtml(state.user.full_name)}</h1>
+      <p>${sub}</p>
+    </div>
+    <div class="welcome-date">${escapeHtml(todayStr)}</div>`;
+  el.classList.remove("hidden");
+}
+
 function renderSidebar() {
   const nav = $("sidebar-nav");
   if (state.user.role === "tvbh") {
     nav.innerHTML = `
       <div class="nav-section-label">Không gian làm việc</div>
       <button class="nav-item active" onclick="openMyLocker()">
-        <span class="nav-item-left"><span>Tủ đồ của tôi</span></span>
+        <span class="nav-item-left">${ICONS.folder}<span>Tủ đồ của tôi</span></span>
       </button>
       <button class="nav-item" onclick="openUploadModal()">
-        <span class="nav-item-left"><span>+ Tải hồ sơ / thư mục</span></span>
+        <span class="nav-item-left">${ICONS.upload}<span>Tải hồ sơ / thư mục</span></span>
       </button>
       <div class="nav-lock-card">
         <strong>Thư mục riêng tư</strong>
@@ -319,7 +351,7 @@ function renderSidebar() {
       const pending = b.pending_count || 0;
       return `
         <button class="nav-item ${active ? "active" : ""}" onclick="selectBranch('${b.code}');closeSidebarMobile()">
-          <span class="nav-item-left"><span>${escapeHtml(b.short_name || b.name)}</span></span>
+          <span class="nav-item-left">${ICONS.folder}<span>${escapeHtml(b.short_name || b.name)}</span></span>
           ${pending ? `<span class="nav-badge">${pending}</span>` : ""}
         </button>`;
     })
@@ -328,10 +360,10 @@ function renderSidebar() {
   nav.innerHTML = `
     <div class="nav-section-label">Điều hướng</div>
     <button class="nav-item ${!state.selectedBranch && !state.globalMode ? "active" : ""}" onclick="loadBranchesView();closeSidebarMobile()">
-      <span class="nav-item-left"><span>8 Chi nhánh</span></span>
+      <span class="nav-item-left">${ICONS.grid}<span>8 Chi nhánh</span></span>
     </button>
     <button class="nav-item ${state.globalMode ? "active" : ""}" onclick="triggerGlobalSearch();closeSidebarMobile()">
-      <span class="nav-item-left"><span>Tìm kiếm toàn hệ thống</span></span>
+      <span class="nav-item-left">${ICONS.search}<span>Tìm kiếm toàn hệ thống</span></span>
     </button>
     <div class="nav-section-label">Chi nhánh được cấp</div>
     ${branchItems}`;
@@ -416,10 +448,22 @@ function renderKpiStrip(items) {
   const approved = items.filter((d) => d.status === "DU_HO_SO").length;
 
   strip.innerHTML = `
-    <div class="kpi-card" onclick="filterByKpi('')"><div class="kpi-label">Tổng hồ sơ</div><div class="kpi-value">${total}</div></div>
-    <div class="kpi-card" onclick="filterByKpi('MOI_NOP')"><div class="kpi-label">Mới nộp</div><div class="kpi-value" style="color:var(--blue)">${pending}</div></div>
-    <div class="kpi-card" onclick="filterByKpi('THIEU_HO_SO')"><div class="kpi-label">Thiếu hồ sơ</div><div class="kpi-value" style="color:var(--amber)">${missing}</div></div>
-    <div class="kpi-card" onclick="filterByKpi('DU_HO_SO')"><div class="kpi-label">Đủ hồ sơ</div><div class="kpi-value" style="color:var(--green)">${approved}</div></div>`;
+    <div class="kpi-card" onclick="filterByKpi('')">
+      <div><div class="kpi-label">Tổng bộ hồ sơ</div><div class="kpi-value">${total}</div></div>
+      <div class="kpi-icon cobalt">${ICONS.files}</div>
+    </div>
+    <div class="kpi-card" onclick="filterByKpi('MOI_NOP')">
+      <div><div class="kpi-label">Mới nộp</div><div class="kpi-value" style="color:var(--blue)">${pending}</div></div>
+      <div class="kpi-icon sky">${ICONS.clock}</div>
+    </div>
+    <div class="kpi-card" onclick="filterByKpi('THIEU_HO_SO')">
+      <div><div class="kpi-label">Thiếu hồ sơ</div><div class="kpi-value" style="color:var(--amber)">${missing}</div></div>
+      <div class="kpi-icon amber">${ICONS.alert}</div>
+    </div>
+    <div class="kpi-card" onclick="filterByKpi('DU_HO_SO')">
+      <div><div class="kpi-label">Đủ hồ sơ</div><div class="kpi-value" style="color:var(--green)">${approved}</div></div>
+      <div class="kpi-icon emerald">${ICONS.check}</div>
+    </div>`;
   strip.classList.remove("hidden");
 }
 
@@ -449,16 +493,20 @@ async function loadBranchesView() {
   $("branches-grid").innerHTML = state.branchStats
     .map((b) => {
       const pct = b.total_files ? Math.round(((b.approved_count || 0) / b.total_files) * 100) : 0;
+      const tvbhCnt = (state.tvbhByBranch[b.code] || []).length;
       return `
       <div class="branch-card fade-in" onclick="selectBranch('${b.code}')">
-        <div class="branch-code">CHI NHÁNH ${b.code}</div>
+        <div class="branch-top">
+          <div class="branch-code">CHI NHÁNH ${b.code}</div>
+          <span class="branch-arrow">${ICONS.arrowRight}</span>
+        </div>
         <div class="branch-name">${escapeHtml(b.name)}</div>
         <div class="branch-stats">
-          <span class="badge badge-muted">${b.total_files} file</span>
+          <span class="badge badge-muted">${tvbhCnt} TVBH · ${b.total_files} bộ HS</span>
           ${b.pending_count ? `<span class="badge badge-blue">${b.pending_count} mới nộp</span>` : ""}
           ${b.missing_count ? `<span class="badge badge-amber">${b.missing_count} thiếu HS</span>` : ""}
-          ${b.approved_count ? `<span class="badge badge-green">${b.approved_count} đủ HS</span>` : ""}
         </div>
+        <div class="branch-meta-row"><span>Tỉ lệ đủ hồ sơ</span><span>${pct}%</span></div>
         <div class="mini-progress" title="${pct}% đã duyệt đủ hồ sơ"><div class="mini-progress-fill" style="width:${pct}%"></div></div>
       </div>`;
     })
@@ -501,11 +549,12 @@ function renderTvbhGrid(list) {
           <div class="tvbh-name">${escapeHtml(t.full_name)}</div>
           <div class="tvbh-code">Mã Cyber: ${escapeHtml(t.user_name)}</div>
           <div class="tvbh-counts">
-            <span class="badge badge-muted">${t.total_files} file</span>
+            <span class="badge badge-muted">${t.total_files} bộ HS</span>
             ${t.pending_count ? `<span class="badge badge-blue">${t.pending_count} mới</span>` : ""}
             ${t.missing_count ? `<span class="badge badge-amber">${t.missing_count} thiếu</span>` : ""}
           </div>
         </div>
+        <span class="tvbh-chevron">${ICONS.chevronRight}</span>
       </button>`
     )
     .join("");

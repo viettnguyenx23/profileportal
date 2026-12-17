@@ -23,33 +23,42 @@
   <div id="login-view" class="login-shell hidden">
     <div class="login-hero">
       <div class="hero-grid-bg"></div>
+      <div class="hero-orb hero-orb-1"></div>
+      <div class="hero-orb hero-orb-2"></div>
       <div class="hero-content">
         <div class="hero-badge">VINFAST DEALERSHIP VAULT</div>
         <h1>Tủ đồ Hồ sơ TVBH</h1>
         <p class="hero-lead">Cổng nộp và kiểm duyệt hồ sơ CLAIM, COC, HĐMB tập trung cho 8 chi nhánh — lưu trữ trực tiếp trên Google Drive công ty 24/7.</p>
         <div class="hero-features">
           <div class="hero-feat">
-            <span class="feat-dot"></span>
+            <div class="feat-icon">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+            </div>
             <div>
-              <strong>Phân quyền chuẩn Cyber</strong>
+              <strong>Phân quyền chuẩn Cyber ERP</strong>
               <span>TVBH chỉ thấy đúng thư mục riêng của mình; Kế toán duyệt theo chi nhánh được cấp.</span>
             </div>
           </div>
           <div class="hero-feat">
-            <span class="feat-dot"></span>
+            <div class="feat-icon">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+            </div>
             <div>
               <strong>Upload cả thư mục & file lớn &gt;20MB</strong>
               <span>Kéo-thả nguyên thư mục hồ sơ, tự động phân loại vào Google Drive từng TVBH.</span>
             </div>
           </div>
           <div class="hero-feat">
-            <span class="feat-dot"></span>
+            <div class="feat-icon">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            </div>
             <div>
-              <strong>Tìm kiếm tức thì</strong>
-              <span>Tra cứu theo số khung (VIN), tên khách hàng không dấu, hoặc bấm nút tên TVBH.</span>
+              <strong>Tìm kiếm tức thì 0ms</strong>
+              <span>Tra cứu theo số khung (VIN), tên khách hàng không dấu, hoặc ngày chứng từ.</span>
             </div>
           </div>
         </div>
+        <div class="hero-trust">8 Chi nhánh VinFast · Đồng bộ Cyber ERP · Google Drive 24/7</div>
       </div>
     </div>
 
@@ -66,11 +75,15 @@
         <form id="login-form">
           <div class="field">
             <label for="login-username">Tên đăng nhập Cyber</label>
-            <input id="login-username" type="text" placeholder="VD: 01.00335" autocomplete="username" required />
+            <div class="input-with-icon">
+              <svg class="field-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+              <input id="login-username" type="text" placeholder="VD: 01.00335" autocomplete="username" required />
+            </div>
           </div>
           <div class="field">
             <label for="login-password">Mật khẩu Cyber</label>
-            <div class="password-wrap">
+            <div class="password-wrap input-with-icon">
+              <svg class="field-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
               <input id="login-password" type="password" placeholder="Nhập mật khẩu Cyber" autocomplete="current-password" required />
               <button type="button" id="btn-toggle-pw" class="pw-eye" title="Hiện/ẩn mật khẩu">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
@@ -125,15 +138,20 @@
         </div>
         <div class="topbar-right">
           <button id="btn-quick-search" class="btn btn-outline btn-sm hidden" title="Tìm kiếm nhanh (Ctrl+K)">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
             <span>Tìm nhanh</span>
             <kbd>Ctrl+K</kbd>
           </button>
-          <button id="btn-refresh-data" class="btn btn-outline btn-sm" title="Làm mới dữ liệu từ Drive">Làm mới</button>
-          <span id="drive-badge" class="status-pill connected">Google Drive 24/7</span>
+          <button id="btn-refresh-data" class="btn btn-outline btn-sm" title="Làm mới dữ liệu từ Drive">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+            <span>Làm mới</span>
+          </button>
+          <span id="drive-badge" class="status-pill connected"><span class="live-dot"></span>Google Drive 24/7</span>
         </div>
       </header>
 
       <main class="workspace">
+        <section id="welcome-banner" class="welcome-banner hidden"></section>
         <section id="global-search-panel" class="card search-panel hidden">
           <div class="search-row">
             <div class="search-input-wrap">

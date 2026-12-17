@@ -596,3 +596,104 @@ input[type="date"], input[type="month"] {
   font-family: inherit; font-size: 12px; font-weight: 600; color: var(--text);
 }
 .drawer-file-name span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ================= PRO MAX EXECUTIVE POLISH ================= */
+body {
+  background: radial-gradient(ellipse 80% 45% at 50% -10%, rgba(37, 99, 235, 0.08), transparent), var(--canvas);
+}
+
+.hero-orb {
+  position: absolute; border-radius: 50%; filter: blur(60px); pointer-events: none;
+}
+.hero-orb-1 { width: 320px; height: 320px; background: rgba(37, 99, 235, 0.28); top: -80px; right: -60px; }
+.hero-orb-2 { width: 260px; height: 260px; background: rgba(56, 189, 248, 0.18); bottom: -60px; left: -40px; }
+
+.hero-feat {
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  padding: 13px 15px; border-radius: 12px; backdrop-filter: blur(8px);
+}
+.feat-icon {
+  width: 34px; height: 34px; border-radius: 9px; flex-shrink: 0;
+  background: rgba(59, 130, 246, 0.22); color: #93c5fd;
+  display: inline-flex; align-items: center; justify-content: center;
+}
+.hero-trust {
+  margin-top: 28px; padding-top: 16px;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+  font-size: 12px; color: #94a3b8; font-weight: 500;
+}
+
+.input-with-icon { position: relative; }
+.input-with-icon .field-icon {
+  position: absolute; left: 12px; top: 50%; transform: translateY(-50%);
+  color: var(--muted); pointer-events: none;
+}
+.input-with-icon input { padding-left: 38px; }
+
+.sidebar {
+  background: linear-gradient(180deg, #071226 0%, #0e2040 100%);
+  box-shadow: 4px 0 24px rgba(11, 22, 44, 0.12);
+}
+.nav-item.active {
+  background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
+  box-shadow: 0 4px 14px rgba(37, 99, 235, 0.35);
+}
+
+.live-dot {
+  display: inline-block; width: 7px; height: 7px; border-radius: 50%;
+  background: #16a34a; margin-right: 6px;
+  box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.22);
+}
+
+.welcome-banner {
+  background: linear-gradient(135deg, #ffffff 0%, #f0f7ff 100%);
+  border: 1px solid #dbeafe;
+  border-radius: 14px;
+  padding: 16px 20px;
+  margin-bottom: 16px;
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  box-shadow: var(--shadow-sm);
+}
+.welcome-banner h1 { margin: 0 0 3px; font-size: 18px; font-weight: 800; color: var(--text); }
+.welcome-banner p { margin: 0; font-size: 13px; color: var(--muted); }
+.welcome-date {
+  font-size: 12px; font-weight: 600; color: var(--cobalt-700);
+  background: #dbeafe; padding: 6px 12px; border-radius: 999px;
+}
+
+.kpi-card {
+  display: flex; align-items: flex-start; justify-content: space-between; gap: 10px;
+  box-shadow: var(--shadow-sm);
+}
+.kpi-card.active { border-color: var(--cobalt-600); box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12); }
+.kpi-value { font-variant-numeric: tabular-nums; }
+.kpi-icon {
+  width: 36px; height: 36px; border-radius: 10px; flex-shrink: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+}
+.kpi-icon.cobalt { background: #eff6ff; color: #2563eb; }
+.kpi-icon.sky { background: #e0f2fe; color: #0284c7; }
+.kpi-icon.amber { background: #fef3c7; color: #d97706; }
+.kpi-icon.emerald { background: #dcfce7; color: #16a34a; }
+
+.branch-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; }
+.branch-arrow { color: var(--muted); transition: transform 0.15s ease, color 0.15s ease; }
+.branch-card:hover .branch-arrow { transform: translateX(4px); color: var(--cobalt-600); }
+.branch-meta-row { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); margin-top: 10px; margin-bottom: 4px; font-weight: 600; }
+
+.tvbh-btn { align-items: center; }
+.tvbh-btn .avatar-circle { box-shadow: 0 0 0 3px #f1f5f9; }
+.tvbh-chevron { color: #cbd5e1; transition: transform 0.15s, color 0.15s; flex-shrink: 0; }
+.tvbh-btn:hover .tvbh-chevron { transform: translateX(3px); color: var(--cobalt-600); }
+
+.drawer-panel { animation: slideInRight 0.2s ease-out; }
+@keyframes slideInRight {
+  from { transform: translateX(28px); opacity: 0.7; }
+  to { transform: translateX(0); opacity: 1; }
+}
+.modal-card { animation: modalIn 0.18s ease-out; }
+@keyframes modalIn {
+  from { transform: scale(0.97); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
