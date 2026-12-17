@@ -1545,7 +1545,7 @@ function setChatMode(mode) {
 }
 
 function sendChatChip(text) {
-  $("chat-input").value = text;
+  $("chat-input").value = "";
   handleChatSubmit(text);
 }
 
