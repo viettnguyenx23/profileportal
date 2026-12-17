@@ -1451,9 +1451,14 @@ function setChatMode(mode) {
   $("tab-chat-locker").classList.toggle("active", mode === "locker");
   $("tab-chat-cyber").classList.toggle("active", mode === "cyber");
 
+  const isAcc = state.user && (state.user.role === "accountant" || state.user.role === "admin");
   const chips = mode === "locker"
-    ? ["Thống kê hồ sơ", "Hồ sơ thiếu", "Hồ sơ hôm nay", "CLAIM tháng này"]
-    : ["Ký mới tháng này", "Thưởng phạt phụ kiện", "Tài khoản của tôi", "help"];
+    ? (isAcc
+        ? ["Hồ sơ mới nộp", "Hồ sơ thiếu", "Hồ sơ hôm nay", "Thống kê hồ sơ"]
+        : ["Thống kê hồ sơ", "Hồ sơ thiếu", "Hồ sơ hôm nay", "CLAIM tháng này"])
+    : (isAcc
+        ? ["Chi phí 641/642/811 tháng này", "Sổ chi tiết 341 tháng này", "Tra phiếu ra cổng", "help"]
+        : ["Ký mới tháng này", "Thưởng phạt phụ kiện", "Tài khoản của tôi", "help"]);
 
   $("chat-chips").innerHTML = chips
     .map((c) => `<button type="button" class="chat-chip" onclick="sendChatChip('${escapeHtml(c)}')">${escapeHtml(c)}</button>`)
