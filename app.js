@@ -273,6 +273,8 @@ function showApp(bootData, isInitial = true) {
 
   renderWelcomeBanner();
   populateSelects();
+  $("chat-fab")?.classList.remove("hidden");
+  initChatbotUi();
 
   if (state.user.role === "tvbh") {
     $("global-search-panel").classList.add("hidden");
@@ -1193,6 +1195,9 @@ document.addEventListener("DOMContentLoaded", async () => {
     sessionStorage.removeItem("locker_token");
     sessionStorage.removeItem(BOOT_CACHE_KEY);
     state.token = "";
+    $("chat-fab")?.classList.add("hidden");
+    $("chat-panel")?.classList.add("hidden");
+    if ($("chat-messages")) $("chat-messages").innerHTML = "";
     showLogin();
   });
 
@@ -1405,3 +1410,194 @@ document.addEventListener("DOMContentLoaded", async () => {
     showLogin();
   }
 });
+
+// =====================================================================
+// DUAL-MODE CHATBOT (Trợ lý Hồ sơ 24/7 + Bot Cyber ERP)
+// =====================================================================
+
+let chatMode = "locker";
+let chatInitialized = false;
+
+function initChatbotUi() {
+  if (chatInitialized) return;
+  chatInitialized = true;
+
+  const fab = $("chat-fab");
+  const panel = $("chat-panel");
+  if (!fab || !panel) return;
+
+  fab.onclick = () => {
+    panel.classList.toggle("hidden");
+    if (!panel.classList.contains("hidden")) $("chat-input")?.focus();
+  };
+  $("btn-chat-close").onclick = () => panel.classList.add("hidden");
+  $("tab-chat-locker").onclick = () => setChatMode("locker");
+  $("tab-chat-cyber").onclick = () => setChatMode("cyber");
+
+  $("chat-form").onsubmit = async (e) => {
+    e.preventDefault();
+    const inp = $("chat-input");
+    const text = inp.value.trim();
+    if (!text) return;
+    inp.value = "";
+    await handleChatSubmit(text);
+  };
+
+  setChatMode("locker");
+}
+
+function setChatMode(mode) {
+  chatMode = mode;
+  $("tab-chat-locker").classList.toggle("active", mode === "locker");
+  $("tab-chat-cyber").classList.toggle("active", mode === "cyber");
+
+  const chips = mode === "locker"
+    ? ["Thống kê hồ sơ", "Hồ sơ thiếu", "Hồ sơ hôm nay", "CLAIM tháng này"]
+    : ["Ký mới tháng này", "Thưởng phạt phụ kiện", "Tài khoản của tôi", "help"];
+
+  $("chat-chips").innerHTML = chips
+    .map((c) => `<button type="button" class="chat-chip" onclick="sendChatChip('${escapeHtml(c)}')">${escapeHtml(c)}</button>`)
+    .join("");
+
+  const msgs = $("chat-messages");
+  if (!msgs.children.length) {
+    appendChatMsg("bot", "Xin chào! Bạn có thể hỏi nhanh về Tủ đồ Hồ sơ (24/7) hoặc chuyển sang tab Bot Cyber ERP để tra cứu số liệu Cyber.");
+  }
+}
+
+function sendChatChip(text) {
+  $("chat-input").value = text;
+  handleChatSubmit(text);
+}
+
+function appendChatMsg(sender, text, docs = []) {
+  const msgs = $("chat-messages");
+  const div = document.createElement("div");
+  div.className = `chat-msg ${sender}`;
+
+  if (sender === "bot") {
+    const escaped = escapeHtml(text).replace(
+      /(https?:\/\/[^\s<]+)/g,
+      '<a href="$1" target="_blank" rel="noopener">$1</a>'
+    );
+    div.innerHTML = escaped;
+    if (docs && docs.length) {
+      const list = document.createElement("div");
+      list.className = "chat-doc-list";
+      list.innerHTML = docs
+        .map(
+          (d) => `
+          <button type="button" class="chat-doc-card" onclick="openDrawer(${d.id})">
+            <strong>${escapeHtml(d.original_filename)} (${escapeHtml(docTypeLabel(d.doc_type))})</strong>
+            <span>${escapeHtml(formatDateVi(d.doc_date))} · ${escapeHtml(d.customer_name || d.vin || d.tvbh_fullname)} · ${escapeHtml(statusInfo(d.status).label)}</span>
+          </button>`
+        )
+        .join("");
+      div.appendChild(list);
+    }
+  } else {
+    div.textContent = text;
+  }
+
+  msgs.appendChild(div);
+  msgs.scrollTop = msgs.scrollHeight;
+  return div;
+}
+
+function answerLockerQuestion(rawText) {
+  const norm = normalizeVn(rawText);
+  let docs = state.allDocs.slice();
+
+  // Status filter
+  if (norm.includes("thieu")) docs = docs.filter((d) => d.status === "THIEU_HO_SO");
+  else if (norm.includes("moi nop") || norm.includes("chua duyet")) docs = docs.filter((d) => d.status === "MOI_NOP");
+  else if (norm.includes("du ho so") || norm.includes("da duyet")) docs = docs.filter((d) => d.status === "DU_HO_SO");
+  else if (norm.includes("tra lai")) docs = docs.filter((d) => d.status === "TRA_LAI");
+
+  // Doc type filter
+  if (norm.includes("claim")) docs = docs.filter((d) => d.doc_type === "CLAIM");
+  else if (norm.includes("coc")) docs = docs.filter((d) => d.doc_type === "COC");
+  else if (norm.includes("hdmb") || norm.includes("hop dong")) docs = docs.filter((d) => d.doc_type === "HDMB");
+  else if (norm.includes("giay to xe")) docs = docs.filter((d) => d.doc_type === "GIAY_TO_XE");
+  else if (norm.includes("thanh toan")) docs = docs.filter((d) => d.doc_type === "THANH_TOAN");
+
+  // Date filter
+  const today = todayYmd();
+  if (norm.includes("hom nay")) {
+    docs = docs.filter((d) => String(d.doc_date || "").startsWith(today));
+  } else if (norm.includes("thang nay")) {
+    docs = docs.filter((d) => String(d.doc_date || "").startsWith(today.slice(0, 7)));
+  } else {
+    const mMonth = norm.match(/thang\s*(\d{1,2})/);
+    if (mMonth) {
+      const mm = String(mMonth[1]).padStart(2, "0");
+      const yr = today.slice(0, 4);
+      docs = docs.filter((d) => String(d.doc_date || "").startsWith(`${yr}-${mm}`));
+    }
+  }
+
+  // Branch filter
+  const branchHints = {
+    "ha tinh": "01", "ky anh": "02", "hong linh": "03", "thach long": "05",
+    "cu chi": "06", "binh duong": "08", "nghi xuan": "09", "tran phu": "10",
+  };
+  for (const [kw, code] of Object.entries(branchHints)) {
+    if (norm.includes(kw)) {
+      docs = docs.filter((d) => d.branch_code === code);
+      break;
+    }
+  }
+
+  // Summary intent
+  if (norm.includes("thong ke") || norm.includes("tong quan") || norm.includes("bao cao") || norm.includes("bao nhieu")) {
+    const tot = docs.length;
+    const moi = docs.filter((d) => d.status === "MOI_NOP").length;
+    const thieu = docs.filter((d) => d.status === "THIEU_HO_SO").length;
+    const du = docs.filter((d) => d.status === "DU_HO_SO").length;
+    return {
+      text: `📊 Tổng hợp (${tot} bộ hồ sơ):\n• Mới nộp: ${moi}\n• Thiếu hồ sơ: ${thieu}\n• Đủ hồ sơ: ${du}`,
+      docs: docs.slice(0, 5),
+    };
+  }
+
+  // Keyword search fallback
+  const stopWords = new Set(["tim", "ho", "so", "cua", "cho", "xem", "kiem", "tra", "cac", "bo", "file"]);
+  const tokens = norm.split(" ").filter((t) => t.length >= 2 && !stopWords.has(t));
+  if (tokens.length && docs.length === state.allDocs.length) {
+    docs = docs.filter((d) => {
+      const hay = normalizeVn(`${d.vin} ${d.customer_name} ${d.tvbh_fullname} ${d.tvbh_username} ${d.original_filename}`);
+      return tokens.every((tk) => hay.includes(tk));
+    });
+  }
+
+  if (!docs.length) {
+    return { text: "Không tìm thấy bộ hồ sơ nào khớp với yêu cầu của bạn.", docs: [] };
+  }
+  return {
+    text: `Tìm thấy ${docs.length} bộ hồ sơ phù hợp (bấm vào từng dòng bên dưới để mở xem):`,
+    docs: docs.slice(0, 8),
+  };
+}
+
+async function handleChatSubmit(text) {
+  appendChatMsg("user", text);
+  if (chatMode === "locker") {
+    const res = answerLockerQuestion(text);
+    appendChatMsg("bot", res.text, res.docs);
+    return;
+  }
+
+  const typing = appendChatMsg("bot", "⏳ Đang hỏi Cyber ERP...");
+  try {
+    const res = await gasCall("cyber_chat", { message: text });
+    typing.textContent = res.reply || "Không có phản hồi.";
+    if (res.reply) {
+      typing.innerHTML = escapeHtml(res.reply).replace(
+        /(https?:\/\/[^\s<]+)/g,
+        '<a href="$1" target="_blank" rel="noopener">$1</a>'
+      );
+    }
+  } catch (err) {
+    typing.textContent = "Lỗi kết nối Bot Cyber ERP: " + err.message;
+  }
+}

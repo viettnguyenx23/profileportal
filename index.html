@@ -400,6 +400,33 @@
   </div>
 
   <div id="toast" class="toast hidden"></div>
+
+  <!-- DUAL-MODE CHATBOT WIDGET -->
+  <button id="chat-fab" class="chat-fab hidden" type="button" title="Mở Trợ lý AI">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+    <span>Trợ lý AI</span>
+  </button>
+
+  <div id="chat-panel" class="chat-panel hidden">
+    <div class="chat-header">
+      <div>
+        <div class="chat-title">Trợ lý VinFast</div>
+        <div class="chat-sub">Hồ sơ 24/7 &amp; Cyber ERP</div>
+      </div>
+      <button id="btn-chat-close" class="btn-close" type="button" aria-label="Đóng chat">✕</button>
+    </div>
+    <div class="chat-tabs">
+      <button type="button" id="tab-chat-locker" class="chat-tab active">Trợ lý Hồ sơ 24/7</button>
+      <button type="button" id="tab-chat-cyber" class="chat-tab">Bot Cyber ERP</button>
+    </div>
+    <div id="chat-chips" class="chat-chips"></div>
+    <div id="chat-messages" class="chat-messages"></div>
+    <form id="chat-form" class="chat-form">
+      <input id="chat-input" type="text" placeholder="Hỏi về hồ sơ hoặc số liệu Cyber..." autocomplete="off" />
+      <button id="chat-send-btn" type="submit" class="btn btn-primary btn-sm">Gửi</button>
+    </form>
+  </div>
+
   <script src="./config.js"></script>
   <script src="./app.js"></script>
 </body>
