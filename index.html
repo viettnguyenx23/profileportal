@@ -408,12 +408,20 @@
   </button>
 
   <div id="chat-panel" class="chat-panel hidden">
+    <div class="chat-resize-handle chat-resize-left" data-resize="left" aria-hidden="true"></div>
+    <div class="chat-resize-handle chat-resize-top" data-resize="top" aria-hidden="true"></div>
+    <div class="chat-resize-handle chat-resize-corner" data-resize="corner" aria-hidden="true"></div>
     <div class="chat-header">
       <div>
         <div class="chat-title">Trợ lý VinFast</div>
         <div class="chat-sub">Hồ sơ 24/7 &amp; Chatbot Kế toán</div>
       </div>
-      <button id="btn-chat-close" class="btn-close" type="button" aria-label="Đóng chat">✕</button>
+      <div class="chat-header-actions">
+        <button id="btn-chat-expand" class="btn-chat-action" type="button" aria-label="Phóng to ô chat" title="Phóng to / Thu gọn">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"></polyline><polyline points="9 21 3 21 3 15"></polyline><line x1="21" y1="3" x2="14" y2="10"></line><line x1="3" y1="21" x2="10" y2="14"></line></svg>
+        </button>
+        <button id="btn-chat-close" class="btn-close" type="button" aria-label="Đóng chat">✕</button>
+      </div>
     </div>
     <div class="chat-tabs">
       <button type="button" id="tab-chat-locker" class="chat-tab active">Trợ lý Hồ sơ 24/7</button>

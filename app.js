@@ -1431,6 +1431,80 @@ function initChatbotUi() {
     if (!panel.classList.contains("hidden")) $("chat-input")?.focus();
   };
   $("btn-chat-close").onclick = () => panel.classList.add("hidden");
+
+  const btnExpand = $("btn-chat-expand");
+  const iconExpand = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"></polyline><polyline points="9 21 3 21 3 15"></polyline><line x1="21" y1="3" x2="14" y2="10"></line><line x1="3" y1="21" x2="10" y2="14"></line></svg>`;
+  const iconCollapse = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 14 10 14 10 20"></polyline><polyline points="20 10 14 10 14 4"></polyline><line x1="14" y1="10" x2="21" y2="3"></line><line x1="3" y1="21" x2="10" y2="14"></line></svg>`;
+
+  const applySavedSize = () => {
+    try {
+      const saved = JSON.parse(localStorage.getItem("chat_panel_size") || "null");
+      if (saved && typeof saved.w === "number" && typeof saved.h === "number") {
+        panel.style.width = `${Math.min(Math.max(saved.w, 340), window.innerWidth - 36)}px`;
+        panel.style.height = `${Math.min(Math.max(saved.h, 380), window.innerHeight - 104)}px`;
+      }
+    } catch {}
+  };
+  applySavedSize();
+
+  if (btnExpand) {
+    btnExpand.onclick = () => {
+      const expanded = panel.classList.toggle("expanded");
+      btnExpand.innerHTML = expanded ? iconCollapse : iconExpand;
+      btnExpand.setAttribute("aria-label", expanded ? "Thu gọn ô chat" : "Phóng to ô chat");
+      if (!expanded) applySavedSize();
+    };
+  }
+
+  panel.querySelectorAll(".chat-resize-handle").forEach((handle) => {
+    handle.addEventListener("pointerdown", (e) => {
+      if (e.button !== 0) return;
+      e.preventDefault();
+      if (panel.classList.contains("expanded")) {
+        panel.classList.remove("expanded");
+        if (btnExpand) {
+          btnExpand.innerHTML = iconExpand;
+          btnExpand.setAttribute("aria-label", "Phóng to ô chat");
+        }
+      }
+      const dir = handle.dataset.resize;
+      const startX = e.clientX;
+      const startY = e.clientY;
+      const rect = panel.getBoundingClientRect();
+      const startW = rect.width;
+      const startH = rect.height;
+      panel.classList.add("resizing");
+      handle.setPointerCapture(e.pointerId);
+
+      const onMove = (ev) => {
+        const maxW = window.innerWidth - 36;
+        const maxH = window.innerHeight - 104;
+        if (dir === "left" || dir === "corner") {
+          const w = Math.min(Math.max(startW + (startX - ev.clientX), 340), maxW);
+          panel.style.width = `${Math.round(w)}px`;
+        }
+        if (dir === "top" || dir === "corner") {
+          const h = Math.min(Math.max(startH + (startY - ev.clientY), 380), maxH);
+          panel.style.height = `${Math.round(h)}px`;
+        }
+      };
+
+      const onUp = () => {
+        panel.classList.remove("resizing");
+        handle.removeEventListener("pointermove", onMove);
+        handle.removeEventListener("pointerup", onUp);
+        handle.removeEventListener("pointercancel", onUp);
+        const finalRect = panel.getBoundingClientRect();
+        try {
+          localStorage.setItem("chat_panel_size", JSON.stringify({ w: Math.round(finalRect.width), h: Math.round(finalRect.height) }));
+        } catch {}
+      };
+
+      handle.addEventListener("pointermove", onMove);
+      handle.addEventListener("pointerup", onUp);
+      handle.addEventListener("pointercancel", onUp);
+    });
+  });
   $("tab-chat-locker").onclick = () => setChatMode("locker");
   $("tab-chat-cyber").onclick = () => setChatMode("cyber");
 
@@ -1466,7 +1540,7 @@ function setChatMode(mode) {
 
   const msgs = $("chat-messages");
   if (!msgs.children.length) {
-    appendChatMsg("bot", "Xin chào! Bạn có thể hỏi nhanh về Tủ đồ Hồ sơ (24/7) hoặc chuyển sang tab Bot Cyber ERP để tra cứu số liệu Cyber.");
+    appendChatMsg("bot", "Xin chào! Bạn có thể hỏi nhanh về Tủ đồ Hồ sơ (24/7) hoặc chuyển sang tab Chatbot Kế toán để tra cứu số liệu Cyber.");
   }
 }
 
