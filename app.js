@@ -1417,6 +1417,8 @@ document.addEventListener("DOMContentLoaded", async () => {
 
 let chatMode = "locker";
 let chatInitialized = false;
+let chatPendingFiles = [];
+let chatUploadAuth = null;
 
 function initChatbotUi() {
   if (chatInitialized) return;
@@ -1508,13 +1510,91 @@ function initChatbotUi() {
   $("tab-chat-locker").onclick = () => setChatMode("locker");
   $("tab-chat-cyber").onclick = () => setChatMode("cyber");
 
+  $("btn-chat-img")?.addEventListener("click", () => $("chat-file-img")?.click());
+  $("btn-chat-folder")?.addEventListener("click", () => $("chat-file-folder")?.click());
+  $("btn-chat-file")?.addEventListener("click", () => $("chat-file-any")?.click());
+
+  $("chat-file-img")?.addEventListener("change", (e) => {
+    if (e.target.files?.length) addChatFiles(e.target.files, false);
+    e.target.value = "";
+  });
+  $("chat-file-folder")?.addEventListener("change", (e) => {
+    if (e.target.files?.length) addChatFiles(e.target.files, true);
+    e.target.value = "";
+  });
+  $("chat-file-any")?.addEventListener("change", (e) => {
+    if (e.target.files?.length) addChatFiles(e.target.files, false);
+    e.target.value = "";
+  });
+
+  $("chat-input")?.addEventListener("paste", (e) => {
+    const items = e.clipboardData?.items;
+    if (!items) return;
+    const imgs = [];
+    for (const it of items) {
+      if (it.kind === "file" && it.type.startsWith("image/")) {
+        const f = it.getAsFile();
+        if (f) imgs.push(new File([f], `anh-dan-${Date.now()}.png`, { type: f.type || "image/png" }));
+      }
+    }
+    if (imgs.length) {
+      e.preventDefault();
+      addChatFiles(imgs, false);
+    }
+  });
+
+  panel.addEventListener("dragover", (e) => {
+    e.preventDefault();
+    panel.classList.add("drag-over");
+  });
+  panel.addEventListener("dragleave", (e) => {
+    if (!panel.contains(e.relatedTarget)) panel.classList.remove("drag-over");
+  });
+  panel.addEventListener("drop", async (e) => {
+    e.preventDefault();
+    panel.classList.remove("drag-over");
+    const items = e.dataTransfer?.items;
+    if (items && items.length && items[0].webkitGetAsEntry) {
+      const collected = [];
+      const walk = async (entry, prefix) => {
+        if (entry.isFile) {
+          await new Promise((r) => entry.file((f) => { collected.push({ file: f, rel: prefix ? `${prefix}/${f.name}` : f.name }); r(); }));
+        } else if (entry.isDirectory) {
+          const reader = entry.createReader();
+          const next = prefix ? `${prefix}/${entry.name}` : entry.name;
+          await new Promise((r) => {
+            const batch = () => reader.readEntries(async (ents) => {
+              if (!ents.length) return r();
+              for (const ent of ents) await walk(ent, next);
+              batch();
+            });
+            batch();
+          });
+        }
+      };
+      for (const it of items) {
+        const ent = it.webkitGetAsEntry();
+        if (ent) await walk(ent, "");
+      }
+      if (collected.length) addChatFiles(collected.map((x) => x.file), false, collected.map((x) => x.rel));
+      return;
+    }
+    if (e.dataTransfer?.files?.length) addChatFiles(e.dataTransfer.files, false);
+  });
+
   $("chat-form").onsubmit = async (e) => {
     e.preventDefault();
     const inp = $("chat-input");
     const text = inp.value.trim();
-    if (!text) return;
+    if (!text && !chatPendingFiles.length) return;
     inp.value = "";
-    await handleChatSubmit(text);
+    if (chatPendingFiles.length) {
+      const items = chatPendingFiles.slice();
+      clearChatAttachments();
+      await handleChatFilesSubmit(text, items);
+    } else {
+      await handleChatSubmit(text);
+    }
   };
 
   setChatMode("locker");
@@ -1658,6 +1738,123 @@ function answerLockerQuestion(rawText) {
   };
 }
 
+function addChatFiles(fileList, isFolder = false, relNames = null) {
+  let totalBytes = chatPendingFiles.reduce((s, x) => s + x.file.size, 0);
+  const arr = Array.from(fileList || []);
+  for (let i = 0; i < arr.length; i++) {
+    const f = arr[i];
+    if (SKIP_NAMES.has((f.name || "").toLowerCase())) continue;
+    if (chatPendingFiles.length >= 20) {
+      showToast("Tối đa 20 file mỗi lần gửi.", "error");
+      break;
+    }
+    if (totalBytes + f.size > 40 * 1024 * 1024) {
+      showToast("Tổng dung lượng đính kèm tối đa 40MB.", "error");
+      break;
+    }
+    totalBytes += f.size;
+    const rel = relNames?.[i] || (isFolder && f.webkitRelativePath ? f.webkitRelativePath : f.name);
+    const previewUrl = (f.type || "").startsWith("image/") ? URL.createObjectURL(f) : "";
+    chatPendingFiles.push({ file: f, rel, previewUrl });
+  }
+  renderChatAttachments();
+}
+
+function removeChatAttachment(idx) {
+  const item = chatPendingFiles[idx];
+  if (item?.previewUrl) URL.revokeObjectURL(item.previewUrl);
+  chatPendingFiles.splice(idx, 1);
+  renderChatAttachments();
+}
+
+function clearChatAttachments() {
+  for (const item of chatPendingFiles) {
+    if (item.previewUrl) URL.revokeObjectURL(item.previewUrl);
+  }
+  chatPendingFiles = [];
+  renderChatAttachments();
+}
+
+function renderChatAttachments() {
+  const box = $("chat-attachments");
+  if (!box) return;
+  if (!chatPendingFiles.length) {
+    box.classList.add("hidden");
+    box.innerHTML = "";
+    return;
+  }
+  box.classList.remove("hidden");
+  box.innerHTML =
+    chatPendingFiles
+      .map(
+        (it, idx) => `
+      <div class="chat-att-chip" title="${escapeHtml(it.rel)}">
+        ${it.previewUrl ? `<img class="chat-att-thumb" src="${it.previewUrl}" alt="" />` : "<span>📎</span>"}
+        <span>${escapeHtml(it.file.name)}</span>
+        <button type="button" class="chat-att-remove" onclick="removeChatAttachment(${idx})" aria-label="Xóa">✕</button>
+      </div>`
+      )
+      .join("") +
+    `<button type="button" class="chat-att-clear" onclick="clearChatAttachments()">Xóa hết</button>`;
+}
+
+async function getChatUploadAuth(forceRefresh = false) {
+  if (!forceRefresh && chatUploadAuth && chatUploadAuth.expiresAt > Date.now() + 15000) {
+    return chatUploadAuth;
+  }
+  const res = await gasCall("cyber_chat", { message: "__WEB_UPLOAD_TOKEN__" });
+  if (res.offline) throw new Error(res.reply || "Bot Cyber ERP hiện đang ngoại tuyến.");
+  let parsed = null;
+  try {
+    parsed = JSON.parse(res.reply || "{}");
+  } catch {}
+  if (!parsed || !parsed.upload_url || !parsed.token) {
+    throw new Error("Không lấy được phiên upload từ Chatbot Kế toán.");
+  }
+  chatUploadAuth = {
+    uploadUrl: parsed.upload_url,
+    token: parsed.token,
+    expiresAt: Date.now() + (Number(parsed.expires_in) || 600) * 1000,
+  };
+  return chatUploadAuth;
+}
+
+async function handleChatFilesSubmit(text, items) {
+  if (chatMode !== "cyber") setChatMode("cyber");
+  const fileNames = items.map((x) => x.rel || x.file.name);
+  const preview = fileNames.slice(0, 4).join(", ") + (fileNames.length > 4 ? ` (+${fileNames.length - 4} file)` : "");
+  appendChatMsg("user", `${text ? text + "\n" : ""}📎 Đính kèm (${items.length}): ${preview}`);
+
+  const typing = appendChatMsg("bot", `⏳ Đang gửi ${items.length} file và đọc dữ liệu với Gemini + Cyber ERP...`);
+  try {
+    const sendOnce = async (forceRefresh) => {
+      const auth = await getChatUploadAuth(forceRefresh);
+      const fd = new FormData();
+      fd.append("message", text || "");
+      for (const it of items) fd.append("files", it.file, it.file.name);
+      return fetch(auth.uploadUrl, {
+        method: "POST",
+        headers: { "X-Upload-Token": auth.token },
+        body: fd,
+      });
+    };
+
+    let resp = await sendOnce(false);
+    if (resp.status === 401) resp = await sendOnce(true);
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok) throw new Error(data.detail || `HTTP ${resp.status}`);
+    const replyText = data.reply || "Không có phản hồi.";
+    typing.innerHTML = escapeHtml(replyText).replace(
+      /(https?:\/\/[^\s<]+)/g,
+      '<a href="$1" target="_blank" rel="noopener">$1</a>'
+    );
+  } catch (err) {
+    typing.textContent = "Lỗi xử lý file đính kèm: " + err.message;
+  }
+  const msgs = $("chat-messages");
+  if (msgs) msgs.scrollTop = msgs.scrollHeight;
+}
+
 async function handleChatSubmit(text) {
   appendChatMsg("user", text);
   if (chatMode === "locker") {
@@ -1679,4 +1876,6 @@ async function handleChatSubmit(text) {
   } catch (err) {
     typing.textContent = "Lỗi kết nối Bot Cyber ERP: " + err.message;
   }
+  const msgs = $("chat-messages");
+  if (msgs) msgs.scrollTop = msgs.scrollHeight;
 }
