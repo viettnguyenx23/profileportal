@@ -3,69 +3,52 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0c1322" />
   <title>Tủ đồ Hồ sơ TVBH — VinFast Bình Thủy Hà Tĩnh</title>
   <link rel="icon" type="image/png" href="./logo.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
-  <noscript><link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" /></noscript>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
+  <noscript><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" /></noscript>
   <link rel="stylesheet" href="./style.css" />
 </head>
 <body>
-  <div id="top-loader" class="top-loader hidden"></div>
-  <div id="file-loading-bar" class="file-loading-bar hidden">
+  <a href="#main-content" class="skip-link">Chuyển tới nội dung chính</a>
+  <div id="top-loader" class="top-loader hidden" aria-hidden="true"></div>
+  <div id="file-loading-bar" class="file-loading-bar hidden" role="status" aria-live="polite">
     <div class="flb-row">
-      <span class="spinner"></span>
-      <span id="file-loading-text">Đang tải dữ liệu...</span>
+      <span class="spinner" aria-hidden="true"></span>
+      <span id="file-loading-text">Đang tải dữ liệu…</span>
     </div>
     <div class="flb-track"><div class="flb-bar"></div></div>
   </div>
+
   <!-- SPLIT-SCREEN LOGIN VIEW -->
   <div id="login-view" class="login-shell hidden">
     <div class="login-hero">
-      <div class="hero-grid-bg"></div>
-      <div class="hero-orb hero-orb-1"></div>
-      <div class="hero-orb hero-orb-2"></div>
       <div class="hero-content">
         <div class="hero-brand">
-          <div class="hero-logo-wrap"><img src="./logo.png" alt="VinFast Bình Thủy Hà Tĩnh" class="brand-logo" /></div>
-          <div>
-            <div class="hero-company">VinFast Bình Thủy Hà Tĩnh</div>
-            <div class="hero-badge">VINFAST DEALERSHIP VAULT</div>
+          <div class="hero-logo-wrap">
+            <img src="./logo.png" width="48" height="48" alt="VinFast Bình Thủy Hà Tĩnh" class="brand-logo" />
           </div>
+          <div class="hero-company" translate="no">VinFast Bình Thủy Hà Tĩnh</div>
         </div>
         <h1>Tủ đồ Hồ sơ TVBH</h1>
-        <p class="hero-lead">Cổng nộp và kiểm duyệt hồ sơ CLAIM, COC, HĐMB tập trung cho 8 chi nhánh — lưu trữ trực tiếp trên Google Drive công ty 24/7.</p>
-        <div class="hero-features">
-          <div class="hero-feat">
-            <div class="feat-icon">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-            </div>
-            <div>
-              <strong>Phân quyền chuẩn Cyber ERP</strong>
-              <span>TVBH chỉ thấy đúng thư mục riêng của mình; Kế toán duyệt theo chi nhánh được cấp.</span>
-            </div>
+        <p class="hero-lead">Cổng nộp, tra cứu và kiểm duyệt hồ sơ CLAIM, COC, HĐMB cho 8 chi nhánh — lưu trực tiếp trên Google Drive công ty.</p>
+        <dl class="hero-specs">
+          <div class="hero-spec-row">
+            <dt>Phạm vi</dt>
+            <dd>8 chi nhánh VinFast Hà Tĩnh &amp; miền Nam</dd>
           </div>
-          <div class="hero-feat">
-            <div class="feat-icon">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
-            </div>
-            <div>
-              <strong>Upload cả thư mục & file lớn &gt;20MB</strong>
-              <span>Kéo-thả nguyên thư mục hồ sơ, tự động phân loại vào Google Drive từng TVBH.</span>
-            </div>
+          <div class="hero-spec-row">
+            <dt>Phân quyền</dt>
+            <dd>Đồng bộ trực tiếp theo tài khoản Cyber ERP</dd>
           </div>
-          <div class="hero-feat">
-            <div class="feat-icon">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-            </div>
-            <div>
-              <strong>Tìm kiếm tức thì 0ms</strong>
-              <span>Tra cứu theo số khung (VIN), tên khách hàng không dấu, hoặc ngày chứng từ.</span>
-            </div>
+          <div class="hero-spec-row">
+            <dt>Lưu trữ</dt>
+            <dd>Google Drive công ty, hoạt động 24/7</dd>
           </div>
-        </div>
-        <div class="hero-trust">VinFast Bình Thủy Hà Tĩnh · 8 Chi nhánh · Đồng bộ Cyber ERP · Google Drive 24/7</div>
+        </dl>
       </div>
     </div>
 
@@ -74,34 +57,34 @@
         <div class="login-brand">
           <div class="login-brand-row">
             <div class="brand-mark">
-              <img src="./logo.png" alt="VinFast Bình Thủy Hà Tĩnh" class="brand-logo" />
+              <img src="./logo.png" width="40" height="40" alt="VinFast Bình Thủy Hà Tĩnh" class="brand-logo" />
             </div>
-            <div class="login-company">VinFast Bình Thủy Hà Tĩnh</div>
+            <div class="login-company" translate="no">VinFast Bình Thủy Hà Tĩnh</div>
           </div>
           <h2>Đăng nhập hệ thống</h2>
-          <p>Sử dụng tài khoản & mật khẩu <strong>Cyber ERP</strong></p>
+          <p>Sử dụng tài khoản &amp; mật khẩu <strong>Cyber ERP</strong></p>
         </div>
 
         <form id="login-form">
           <div class="field">
             <label for="login-username">Tên đăng nhập Cyber</label>
             <div class="input-with-icon">
-              <svg class="field-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
-              <input id="login-username" type="text" placeholder="VD: 01.00335" autocomplete="username" required />
+              <svg class="field-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+              <input id="login-username" name="username" type="text" placeholder="VD: 01.00335…" autocomplete="username" spellcheck="false" required />
             </div>
           </div>
           <div class="field">
             <label for="login-password">Mật khẩu Cyber</label>
             <div class="password-wrap input-with-icon">
-              <svg class="field-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-              <input id="login-password" type="password" placeholder="Nhập mật khẩu Cyber" autocomplete="current-password" required />
-              <button type="button" id="btn-toggle-pw" class="pw-eye" title="Hiện/ẩn mật khẩu">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+              <svg class="field-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+              <input id="login-password" name="password" type="password" placeholder="Nhập mật khẩu Cyber…" autocomplete="current-password" required />
+              <button type="button" id="btn-toggle-pw" class="pw-eye" aria-label="Hiện hoặc ẩn mật khẩu" title="Hiện/ẩn mật khẩu">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
               </button>
             </div>
           </div>
-          <div id="login-error" class="error-box hidden"></div>
-          <button type="submit" id="login-btn" class="btn btn-primary btn-full btn-lg">Đăng nhập vào tủ đồ</button>
+          <div id="login-error" class="error-box hidden" role="alert"></div>
+          <button type="submit" id="login-btn" class="btn btn-primary btn-full btn-lg">Đăng nhập</button>
         </form>
       </div>
     </div>
@@ -112,17 +95,17 @@
     <div id="sidebar-backdrop" class="sidebar-backdrop hidden"></div>
 
     <aside id="sidebar" class="sidebar">
-      <div class="sidebar-brand" id="btn-home">
-        <div class="brand-mark sm">
-          <img src="./logo.png" alt="VinFast Bình Thủy Hà Tĩnh" class="brand-logo" />
-        </div>
-        <div>
-          <div class="brand-title">VinFast Bình Thủy Hà Tĩnh</div>
-          <div class="brand-sub">Tủ đồ Hồ sơ TVBH</div>
-        </div>
-      </div>
+      <button type="button" class="sidebar-brand" id="btn-home">
+        <span class="brand-mark sm">
+          <img src="./logo.png" width="36" height="36" alt="VinFast Bình Thủy Hà Tĩnh" class="brand-logo" />
+        </span>
+        <span class="brand-text">
+          <span class="brand-title" translate="no">VinFast Bình Thủy Hà Tĩnh</span>
+          <span class="brand-sub">Tủ đồ Hồ sơ TVBH</span>
+        </span>
+      </button>
 
-      <div id="sidebar-nav" class="sidebar-nav"></div>
+      <nav id="sidebar-nav" class="sidebar-nav" aria-label="Điều hướng chính"></nav>
 
       <div class="sidebar-footer">
         <div class="user-card">
@@ -131,8 +114,8 @@
             <div id="user-name-label" class="user-name">User</div>
             <div id="user-role-label" class="user-role">Role</div>
           </div>
-          <button id="btn-logout" class="icon-btn" title="Đăng xuất">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+          <button type="button" id="btn-logout" class="icon-btn" aria-label="Đăng xuất" title="Đăng xuất">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
           </button>
         </div>
       </div>
@@ -141,54 +124,54 @@
     <div class="main-col">
       <header class="topbar">
         <div class="topbar-left">
-          <button id="btn-menu-toggle" class="icon-btn mobile-only" aria-label="Mở menu">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+          <button type="button" id="btn-menu-toggle" class="icon-btn mobile-only" aria-label="Mở menu">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
           </button>
-          <nav id="breadcrumb" class="breadcrumb"></nav>
+          <nav id="breadcrumb" class="breadcrumb" aria-label="Đường dẫn"></nav>
         </div>
         <div class="topbar-right">
-          <button id="btn-quick-search" class="btn btn-outline btn-sm hidden" title="Tìm kiếm nhanh (Ctrl+K)">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          <button type="button" id="btn-quick-search" class="btn btn-outline btn-sm hidden" title="Tìm kiếm nhanh (Ctrl+K)">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
             <span>Tìm nhanh</span>
             <kbd>Ctrl+K</kbd>
           </button>
-          <button id="btn-refresh-data" class="btn btn-outline btn-sm" title="Làm mới dữ liệu từ Drive">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+          <button type="button" id="btn-refresh-data" class="btn btn-outline btn-sm" title="Làm mới dữ liệu từ Drive">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
             <span>Làm mới</span>
           </button>
-          <span id="drive-badge" class="status-pill connected"><span class="live-dot"></span>Google Drive 24/7</span>
+          <span id="drive-badge" class="status-pill connected"><span class="live-dot" aria-hidden="true"></span>Google Drive 24/7</span>
         </div>
       </header>
 
-      <main class="workspace">
+      <main id="main-content" class="workspace">
         <section id="welcome-banner" class="welcome-banner hidden"></section>
-        <section id="global-search-panel" class="card search-panel hidden">
+        <section id="global-search-panel" class="card search-panel hidden" aria-label="Tìm kiếm toàn hệ thống">
           <div class="search-row">
             <div class="search-input-wrap">
-              <svg class="search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-              <input id="global-q" type="text" placeholder="Tìm theo Số khung (VIN), Tên khách hàng (không dấu), Tên TVBH, Tên bộ hồ sơ..." />
+              <svg class="search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+              <input id="global-q" type="text" aria-label="Tìm kiếm hồ sơ" placeholder="Tìm theo Số khung (VIN), Tên khách hàng, Tên TVBH…" autocomplete="off" />
             </div>
-            <select id="global-branch"><option value="">Tất cả chi nhánh</option></select>
-            <select id="global-doctype"><option value="">Tất cả loại</option></select>
-            <select id="global-status"><option value="">Tất cả trạng thái</option></select>
-            <button id="btn-global-search" class="btn btn-primary">Tìm kiếm</button>
-            <button id="btn-global-clear" class="btn btn-ghost hidden">Xóa lọc</button>
+            <select id="global-branch" aria-label="Lọc theo chi nhánh"><option value="">Tất cả chi nhánh</option></select>
+            <select id="global-doctype" aria-label="Lọc theo loại hồ sơ"><option value="">Tất cả loại</option></select>
+            <select id="global-status" aria-label="Lọc theo trạng thái"><option value="">Tất cả trạng thái</option></select>
+            <button type="button" id="btn-global-search" class="btn btn-primary">Tìm kiếm</button>
+            <button type="button" id="btn-global-clear" class="btn btn-ghost hidden">Xóa lọc</button>
           </div>
           <div class="date-filter-row">
             <span class="muted">Ngày chứng từ:</span>
-            <select id="global-date-mode" class="input-xs">
+            <select id="global-date-mode" class="input-xs" aria-label="Chế độ lọc ngày chứng từ">
               <option value="">Tất cả ngày</option>
               <option value="day">Theo ngày</option>
               <option value="month">Theo tháng</option>
               <option value="year">Theo năm</option>
             </select>
-            <input id="global-date-day" type="date" class="input-xs hidden" />
-            <input id="global-date-month" type="month" class="input-xs hidden" />
-            <select id="global-date-year" class="input-xs hidden"></select>
+            <input id="global-date-day" type="date" class="input-xs hidden" aria-label="Chọn ngày chứng từ" />
+            <input id="global-date-month" type="month" class="input-xs hidden" aria-label="Chọn tháng chứng từ" />
+            <select id="global-date-year" class="input-xs hidden" aria-label="Chọn năm chứng từ"></select>
           </div>
         </section>
 
-        <section id="kpi-strip" class="kpi-grid hidden"></section>
+        <section id="kpi-strip" class="kpi-grid hidden" aria-label="Thống kê nhanh"></section>
 
         <section id="branches-section" class="hidden">
           <div class="section-header">
@@ -204,14 +187,14 @@
           <div class="section-header">
             <div>
               <h2 id="tvbh-section-title">Danh sách TVBH</h2>
-              <p class="muted">Bấm vào nút tên TVBH để mở tủ đồ hồ sơ</p>
+              <p class="muted">Bấm vào tên TVBH để mở tủ đồ hồ sơ</p>
             </div>
             <div class="tvbh-toolbar">
               <label class="toggle-chip">
                 <input type="checkbox" id="tvbh-only-pending" />
                 <span>Có hồ sơ mới</span>
               </label>
-              <input id="tvbh-filter-input" type="text" class="input-sm" placeholder="Lọc tên hoặc mã TVBH..." />
+              <input id="tvbh-filter-input" type="text" class="input-sm" aria-label="Lọc tên hoặc mã TVBH" placeholder="Lọc tên hoặc mã TVBH…" autocomplete="off" />
             </div>
           </div>
           <div id="tvbh-grid" class="tvbh-grid"></div>
@@ -228,12 +211,12 @@
             </div>
             <div class="locker-actions">
               <a id="btn-open-drive" href="#" target="_blank" rel="noopener" class="btn btn-outline hidden">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
                 <span>Mở thư mục Drive</span>
               </a>
-              <button id="btn-open-upload" class="btn btn-primary hidden">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
-                <span>Tải hồ sơ / thư mục lên</span>
+              <button type="button" id="btn-open-upload" class="btn btn-primary hidden">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                <span>Tải hồ sơ lên</span>
               </button>
             </div>
           </div>
@@ -241,17 +224,17 @@
           <div class="filter-bar">
             <div id="doctype-pills" class="pills"></div>
             <div class="filter-right">
-              <input id="locker-q" type="text" class="input-sm" placeholder="Lọc VIN / Tên KH..." />
-              <select id="locker-status"><option value="">Tất cả trạng thái</option></select>
-              <select id="locker-date-mode" class="input-xs">
+              <input id="locker-q" type="text" class="input-sm" aria-label="Lọc theo VIN hoặc tên khách hàng" placeholder="Lọc VIN / Tên KH…" autocomplete="off" />
+              <select id="locker-status" aria-label="Lọc theo trạng thái hồ sơ"><option value="">Tất cả trạng thái</option></select>
+              <select id="locker-date-mode" class="input-xs" aria-label="Chế độ lọc ngày">
                 <option value="">Tất cả ngày</option>
                 <option value="day">Theo ngày</option>
                 <option value="month">Theo tháng</option>
                 <option value="year">Theo năm</option>
               </select>
-              <input id="locker-date-day" type="date" class="input-xs hidden" />
-              <input id="locker-date-month" type="month" class="input-xs hidden" />
-              <select id="locker-date-year" class="input-xs hidden"></select>
+              <input id="locker-date-day" type="date" class="input-xs hidden" aria-label="Chọn ngày" />
+              <input id="locker-date-month" type="month" class="input-xs hidden" aria-label="Chọn tháng" />
+              <select id="locker-date-year" class="input-xs hidden" aria-label="Chọn năm"></select>
             </div>
           </div>
 
@@ -265,7 +248,7 @@
                   <th>Số khung (VIN)</th>
                   <th>Khách hàng</th>
                   <th>TVBH</th>
-                  <th>Trạng thái & Ghi chú KT</th>
+                  <th>Trạng thái &amp; Ghi chú KT</th>
                   <th>Thao tác</th>
                 </tr>
               </thead>
@@ -281,7 +264,7 @@
   </div>
 
   <!-- SLIDE-OVER PREVIEW & APPROVAL DRAWER -->
-  <div id="preview-drawer" class="drawer hidden">
+  <div id="preview-drawer" class="drawer hidden" role="dialog" aria-modal="true" aria-labelledby="drawer-title">
     <div class="drawer-backdrop" id="drawer-backdrop"></div>
     <aside class="drawer-panel">
       <div class="drawer-header">
@@ -289,7 +272,7 @@
           <h3 id="drawer-title">Chi tiết hồ sơ</h3>
           <p id="drawer-subtitle" class="muted"></p>
         </div>
-        <button id="btn-close-drawer" class="btn-close">✕</button>
+        <button type="button" id="btn-close-drawer" class="btn-close" aria-label="Đóng">✕</button>
       </div>
       <div class="drawer-body">
         <div id="drawer-preview-box" class="preview-box"></div>
@@ -306,25 +289,25 @@
           </div>
           <div class="field">
             <label for="drawer-note">Ghi chú kế toán</label>
-            <input id="drawer-note" type="text" placeholder="VD: Thiếu CCCD, Đã đủ..." />
+            <input id="drawer-note" type="text" placeholder="VD: Thiếu CCCD, Đã đủ…" autocomplete="off" />
           </div>
-          <button id="btn-drawer-save" class="btn btn-primary btn-full">Lưu trạng thái</button>
+          <button type="button" id="btn-drawer-save" class="btn btn-primary btn-full">Lưu trạng thái</button>
         </div>
       </div>
       <div class="drawer-footer">
-        <button id="drawer-download" class="btn btn-primary">Tải file về</button>
+        <button type="button" id="drawer-download" class="btn btn-primary">Tải file về</button>
         <a id="drawer-drive" href="#" target="_blank" rel="noopener" class="btn btn-outline hidden">Mở trên Drive</a>
       </div>
     </aside>
   </div>
 
   <!-- DRAG & DROP FILE/FOLDER UPLOAD MODAL -->
-  <div id="upload-modal" class="modal hidden">
+  <div id="upload-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="upload-modal-title">
     <div class="modal-backdrop" data-close="upload-modal"></div>
     <div class="modal-card">
       <div class="modal-header">
-        <h3>Tải hồ sơ / thư mục lên tủ đồ</h3>
-        <button class="btn-close" data-close="upload-modal">✕</button>
+        <h3 id="upload-modal-title">Tải hồ sơ lên tủ đồ</h3>
+        <button type="button" class="btn-close" data-close="upload-modal" aria-label="Đóng">✕</button>
       </div>
       <form id="upload-form">
         <div class="field">
@@ -339,29 +322,32 @@
           </div>
           <div class="field">
             <label for="up-bundle-name">Tên bộ hồ sơ</label>
-            <input id="up-bundle-name" type="text" placeholder="Tự lấy theo tên thư mục..." />
+            <input id="up-bundle-name" type="text" placeholder="Tự lấy theo tên thư mục…" autocomplete="off" />
           </div>
         </div>
         <div class="field-row">
           <div class="field">
             <label for="up-vin">Số khung (VIN)</label>
-            <input id="up-vin" type="text" placeholder="VD: RLLV..." style="text-transform:uppercase" />
+            <input id="up-vin" type="text" placeholder="VD: RLLV…" style="text-transform:uppercase" spellcheck="false" autocomplete="off" />
           </div>
           <div class="field">
             <label for="up-customer">Tên khách hàng</label>
-            <input id="up-customer" type="text" placeholder="VD: Nguyễn Văn A" />
+            <input id="up-customer" type="text" placeholder="VD: Nguyễn Văn A…" autocomplete="off" />
           </div>
         </div>
         <div class="field">
           <label for="up-note">Ghi chú TVBH</label>
-          <input id="up-note" type="text" placeholder="Ghi chú thêm (nếu có)" />
+          <input id="up-note" type="text" placeholder="Ghi chú thêm (nếu có)…" autocomplete="off" />
         </div>
         <div class="field">
-          <label>Chọn 1 thư mục lớn chứa tất cả giấy tờ (hỗ trợ file &gt;20MB tới 500MB) *</label>
+          <label>Chọn 1 thư mục lớn chứa tất cả giấy tờ (hỗ trợ file &gt;20&nbsp;MB tới 500&nbsp;MB) *</label>
           <div id="dropzone" class="dropzone">
             <p>Kéo thả <strong>1 thư mục hồ sơ</strong> vào đây</p>
             <div class="dropzone-actions">
-              <button type="button" id="btn-pick-folder" class="btn btn-primary btn-sm">📁 Chọn thư mục hồ sơ lớn</button>
+              <button type="button" id="btn-pick-folder" class="btn btn-primary btn-sm">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+                <span>Chọn thư mục hồ sơ</span>
+              </button>
               <button type="button" id="btn-pick-files" class="btn btn-outline btn-sm">hoặc chọn nhiều file</button>
             </div>
             <input id="up-folder" type="file" webkitdirectory directory multiple class="hidden" />
@@ -374,22 +360,22 @@
             <div id="upload-progress-text" class="progress-text"></div>
           </div>
         </div>
-        <div id="upload-error" class="error-box hidden"></div>
+        <div id="upload-error" class="error-box hidden" role="alert"></div>
         <div class="modal-footer">
           <button type="button" class="btn btn-ghost" data-close="upload-modal">Hủy</button>
-          <button type="submit" id="btn-submit-upload" class="btn btn-primary">Tải lên ngay</button>
+          <button type="submit" id="btn-submit-upload" class="btn btn-primary">Tải hồ sơ lên</button>
         </div>
       </form>
     </div>
   </div>
 
   <!-- ADMIN DRIVE FOLDER SYNC MODAL -->
-  <div id="sync-modal" class="modal hidden">
+  <div id="sync-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="sync-modal-title">
     <div class="modal-backdrop" data-close="sync-modal"></div>
     <div class="modal-card">
       <div class="modal-header">
-        <h3>Tạo sẵn thư mục Google Drive</h3>
-        <button class="btn-close" data-close="sync-modal">✕</button>
+        <h3 id="sync-modal-title">Tạo sẵn thư mục Google Drive</h3>
+        <button type="button" class="btn-close" data-close="sync-modal" aria-label="Đóng">✕</button>
       </div>
       <div>
         <p class="muted" style="margin-bottom:12px">Tạo sẵn toàn bộ cây thư mục 8 chi nhánh và từng TVBH trên Google Drive (chỉ Admin mới thấy nút này).</p>
@@ -409,15 +395,15 @@
     </div>
   </div>
 
-  <div id="toast" class="toast hidden"></div>
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
   <!-- DUAL-MODE CHATBOT WIDGET -->
   <button id="chat-fab" class="chat-fab hidden" type="button" title="Mở Trợ lý AI">
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
     <span>Trợ lý AI</span>
   </button>
 
-  <div id="chat-panel" class="chat-panel hidden">
+  <div id="chat-panel" class="chat-panel hidden" role="dialog" aria-label="Trợ lý VinFast">
     <div class="chat-resize-handle chat-resize-left" data-resize="left" aria-hidden="true"></div>
     <div class="chat-resize-handle chat-resize-top" data-resize="top" aria-hidden="true"></div>
     <div class="chat-resize-handle chat-resize-corner" data-resize="corner" aria-hidden="true"></div>
@@ -428,7 +414,7 @@
       </div>
       <div class="chat-header-actions">
         <button id="btn-chat-expand" class="btn-chat-action" type="button" aria-label="Phóng to ô chat" title="Phóng to / Thu gọn">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"></polyline><polyline points="9 21 3 21 3 15"></polyline><line x1="21" y1="3" x2="14" y2="10"></line><line x1="3" y1="21" x2="10" y2="14"></line></svg>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 3 21 3 21 9"></polyline><polyline points="9 21 3 21 3 15"></polyline><line x1="21" y1="3" x2="14" y2="10"></line><line x1="3" y1="21" x2="10" y2="14"></line></svg>
         </button>
         <button id="btn-chat-close" class="btn-close" type="button" aria-label="Đóng chat">✕</button>
       </div>
@@ -442,15 +428,15 @@
     <div id="chat-attachments" class="chat-attachments hidden"></div>
     <div class="chat-toolbar">
       <button type="button" id="btn-chat-img" class="chat-tool-btn" title="Gửi ảnh (hoặc Ctrl+V để dán)">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
         <span>Gửi ảnh</span>
       </button>
       <button type="button" id="btn-chat-folder" class="chat-tool-btn" title="Gửi cả thư mục">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
         <span>Gửi thư mục</span>
       </button>
-      <button type="button" id="btn-chat-file" class="chat-tool-btn" title="Gửi file Excel, PDF, TXT...">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
+      <button type="button" id="btn-chat-file" class="chat-tool-btn" title="Gửi file Excel, PDF, TXT…">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
         <span>Gửi file</span>
       </button>
       <input id="chat-file-img" type="file" accept="image/*" multiple hidden />
@@ -458,7 +444,7 @@
       <input id="chat-file-any" type="file" accept=".xlsx,.xls,.csv,.pdf,.txt,.docx,.png,.jpg,.jpeg,.webp" multiple hidden />
     </div>
     <form id="chat-form" class="chat-form">
-      <input id="chat-input" type="text" placeholder="Hỏi, dán ảnh (Ctrl+V) hoặc gửi file/thư mục..." autocomplete="off" />
+      <input id="chat-input" type="text" aria-label="Nội dung tin nhắn" placeholder="Hỏi, dán ảnh (Ctrl+V) hoặc gửi file/thư mục…" autocomplete="off" />
       <button id="chat-send-btn" type="submit" class="btn btn-primary btn-sm">Gửi</button>
     </form>
   </div>
