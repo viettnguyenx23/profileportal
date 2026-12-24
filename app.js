@@ -450,22 +450,22 @@ function renderKpiStrip(items) {
   const approved = items.filter((d) => d.status === "DU_HO_SO").length;
 
   strip.innerHTML = `
-    <button type="button" class="kpi-card" onclick="filterByKpi('')">
+    <div class="kpi-card" onclick="filterByKpi('')">
       <div><div class="kpi-label">Tổng bộ hồ sơ</div><div class="kpi-value">${total}</div></div>
       <div class="kpi-icon cobalt">${ICONS.files}</div>
-    </button>
-    <button type="button" class="kpi-card" onclick="filterByKpi('MOI_NOP')">
+    </div>
+    <div class="kpi-card" onclick="filterByKpi('MOI_NOP')">
       <div><div class="kpi-label">Mới nộp</div><div class="kpi-value" style="color:var(--blue)">${pending}</div></div>
       <div class="kpi-icon sky">${ICONS.clock}</div>
-    </button>
-    <button type="button" class="kpi-card" onclick="filterByKpi('THIEU_HO_SO')">
+    </div>
+    <div class="kpi-card" onclick="filterByKpi('THIEU_HO_SO')">
       <div><div class="kpi-label">Thiếu hồ sơ</div><div class="kpi-value" style="color:var(--amber)">${missing}</div></div>
       <div class="kpi-icon amber">${ICONS.alert}</div>
-    </button>
-    <button type="button" class="kpi-card" onclick="filterByKpi('DU_HO_SO')">
+    </div>
+    <div class="kpi-card" onclick="filterByKpi('DU_HO_SO')">
       <div><div class="kpi-label">Đủ hồ sơ</div><div class="kpi-value" style="color:var(--green)">${approved}</div></div>
       <div class="kpi-icon emerald">${ICONS.check}</div>
-    </button>`;
+    </div>`;
   strip.classList.remove("hidden");
 }
 
@@ -497,7 +497,7 @@ async function loadBranchesView() {
       const pct = b.total_files ? Math.round(((b.approved_count || 0) / b.total_files) * 100) : 0;
       const tvbhCnt = (state.tvbhByBranch[b.code] || []).length;
       return `
-      <button type="button" class="branch-card fade-in" onclick="selectBranch('${b.code}')">
+      <div class="branch-card fade-in" onclick="selectBranch('${b.code}')">
         <div class="branch-top">
           <div class="branch-code">CHI NHÁNH ${b.code}</div>
           <span class="branch-arrow">${ICONS.arrowRight}</span>
@@ -510,7 +510,7 @@ async function loadBranchesView() {
         </div>
         <div class="branch-meta-row"><span>Tỉ lệ đủ hồ sơ</span><span>${pct}%</span></div>
         <div class="mini-progress" title="${pct}% đã duyệt đủ hồ sơ"><div class="mini-progress-fill" style="width:${pct}%"></div></div>
-      </button>`;
+      </div>`;
     })
     .join("");
 }
@@ -734,7 +734,7 @@ function renderDocTable(items) {
                  .map((s) => `<option value="${s.code}" ${s.code === doc.status ? "selected" : ""}>${escapeHtml(s.label)}</option>`)
                  .join("")}
              </select>
-             <input id="note-${doc.id}" type="text" aria-label="Ghi chú kế toán" value="${escapeHtml(doc.accountant_note)}" placeholder="Ghi chú kế toán…" onkeydown="if(event.key==='Enter')saveDocStatus(${doc.id})" onblur="saveDocStatus(${doc.id})" />
+             <input id="note-${doc.id}" type="text" value="${escapeHtml(doc.accountant_note)}" placeholder="Ghi chú kế toán..." onkeydown="if(event.key==='Enter')saveDocStatus(${doc.id})" onblur="saveDocStatus(${doc.id})" />
            </div>`
         : `<span class="badge badge-${st.color}">${escapeHtml(st.label)}</span>
            ${doc.accountant_note ? `<div class="muted" style="margin-top:4px">${escapeHtml(doc.accountant_note)}</div>` : ""}`;
@@ -753,7 +753,7 @@ function renderDocTable(items) {
             <div class="muted">${formatBytes(doc.file_size)}${doc.note ? " · " + escapeHtml(doc.note) : ""}</div>
           </td>
           <td class="mono">${escapeHtml(docDateStr)}</td>
-          <td>${doc.vin ? `<button type="button" class="vin-chip" translate="no" onclick="copyVin('${escapeHtml(doc.vin)}')" title="Bấm để copy VIN">${escapeHtml(doc.vin)}</button>` : "—"}</td>
+          <td>${doc.vin ? `<span class="vin-chip" onclick="copyVin('${escapeHtml(doc.vin)}')" title="Bấm để copy VIN">${escapeHtml(doc.vin)}</span>` : "—"}</td>
           <td>${escapeHtml(doc.customer_name || "—")}</td>
           <td>
             <div>${escapeHtml(doc.tvbh_fullname)}</div>
