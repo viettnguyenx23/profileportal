@@ -41,7 +41,9 @@ function parseCustomerMeta(doc) {
   }
   const effectiveCode = purchaseCode || String(doc?.branch_code || "");
   const isCustomerProfile =
-    /^HSKH\s*-/i.test(String(doc?.original_filename || "")) || Boolean(cccd || address);
+    /^HSKH\s*-/i.test(String(doc?.original_filename || "")) ||
+    Boolean(cccd || address) ||
+    (Array.isArray(doc?.files) && doc.files.some((f) => /Thong_Tin_Khach_Hang\.txt/i.test(f.name || "")));
   return {
     cccd,
     address,
@@ -820,7 +822,7 @@ function renderDocTable(items) {
           <td><span class="badge ${cMeta.isCustomerProfile ? "badge-blue" : "badge-indigo"}">${cMeta.isCustomerProfile ? "Hồ sơ KH" : escapeHtml(docTypeLabel(doc.doc_type))}</span></td>
           <td>
             <button type="button" class="file-link-btn" onclick="openDrawer(${doc.id})" title="Bấm để mở bộ hồ sơ">
-              ${fileCount > 1 ? `<span class="ext-badge ext-img">${fileCount} FILE</span>` : fileExtBadge(doc.original_filename)}
+              ${doc.content_type === "application/vnd.google-apps.folder" ? `<span class="ext-badge ext-img">${fileCount > 1 ? `${fileCount} FILE` : "THƯ MỤC"}</span>` : fileExtBadge(doc.original_filename)}
               <span>${escapeHtml(doc.original_filename)}</span>
             </button>
             <div class="muted">${formatBytes(doc.file_size)}${cMeta.cleanNote ? " · " + escapeHtml(cMeta.cleanNote) : ""}</div>
@@ -991,6 +993,7 @@ async function openDrawer(docId) {
       <div class="customer-profile-card">
         <h4>Thông tin hồ sơ khách hàng</h4>
         <div class="customer-profile-row"><span>Tên Khách Hàng</span><strong>${escapeHtml(doc.customer_name || "—")}</strong></div>
+        <div class="customer-profile-row"><span>Số khung (VIN)</span><strong>${escapeHtml(doc.vin || "—")}</strong></div>
         <div class="customer-profile-row"><span>CCCD</span><strong>${escapeHtml(cMeta.cccd || "—")}</strong></div>
         <div class="customer-profile-row"><span>Địa chỉ</span><strong>${escapeHtml(cMeta.address || "—")}</strong></div>
         <div class="customer-profile-row"><span>Mua xe ở</span><strong>${escapeHtml(cMeta.purchaseName || "—")}</strong></div>
@@ -1476,6 +1479,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     e.preventDefault();
     $("customer-error").classList.add("hidden");
     const customerName = $("cust-name").value.trim();
+    const vin = $("cust-vin").value.trim().toUpperCase();
     const cccd = $("cust-cccd").value.trim();
     const address = $("cust-address").value.trim();
     const purchaseCode = $("cust-purchase-branch").value;
@@ -1488,37 +1492,76 @@ document.addEventListener("DOMContentLoaded", async () => {
     const branchCode = state.selectedBranch ? state.selectedBranch.code : state.user.primary_branch;
     const tvbhUsername = state.selectedTvbh ? state.selectedTvbh.user_name : state.user.user_name;
     const purchaseName = KHAY_MAP[purchaseCode] || `Khay ${purchaseCode}`;
+    const docDate = todayYmd();
+    const dateLabel = formatDateVi(docDate).replace(/\//g, "-");
+    const folderName = `${customerName} - ${dateLabel}`;
     const note = buildPurchaseNote("", { cccd, address, purchaseCode });
     const content = [
       "HỒ SƠ KHÁCH HÀNG",
       `Tên Khách Hàng: ${customerName}`,
+      `Số khung (VIN): ${vin || "—"}`,
       `CCCD: ${cccd || "—"}`,
       `Địa chỉ: ${address || "—"}`,
       `Mua xe ở: ${purchaseName}`,
-      `Ngày tạo: ${todayYmd()}`,
+      `Ngày tạo: ${dateLabel}`,
     ].join("\n");
+    const infoB64 = utf8ToBase64(content);
 
     const btn = $("btn-submit-customer");
     btn.disabled = true;
     btn.textContent = "Đang tạo...";
     try {
-      const res = await gasCall("upload_small", {
-        branch_code: branchCode,
-        tvbh_username: tvbhUsername,
-        doc_type: "KHAC",
-        customer_name: customerName,
-        subfolder_path: customerName,
-        filename: `HSKH - ${customerName}.txt`,
-        content_type: "text/plain;charset=utf-8",
-        data_base64: utf8ToBase64(content),
-        note,
-      });
-      if (res.document) {
-        state.allDocs.unshift(res.document);
+      let createdDoc = null;
+      try {
+        const res = await gasCall("create_customer_folder", {
+          branch_code: branchCode,
+          tvbh_username: tvbhUsername,
+          customer_name: customerName,
+          vin,
+          doc_date: docDate,
+          date_label: dateLabel,
+          folder_name: folderName,
+          note,
+          info_base64: infoB64,
+        });
+        createdDoc = res.document;
+      } catch (err) {
+        if (!/Action không hợp lệ/i.test(String(err.message || ""))) throw err;
+        const bundleInfo = await gasCall("init_bundle_upload", {
+          branch_code: branchCode,
+          tvbh_username: tvbhUsername,
+          doc_type: "KHAC",
+          doc_date: docDate,
+          bundle_name: customerName,
+        });
+        const upRes = await gasCall("upload_bundle_small", {
+          bundle_folder_id: bundleInfo.bundle_folder_id,
+          filename: "Thong_Tin_Khach_Hang.txt",
+          content_type: "text/plain;charset=utf-8",
+          data_base64: infoB64,
+        });
+        const fin = await gasCall("finalize_bundle", {
+          bundle_folder_id: bundleInfo.bundle_folder_id,
+          tvbh_folder_link: bundleInfo.tvbh_folder_link,
+          target_username: bundleInfo.target_username,
+          target_fullname: bundleInfo.target_fullname,
+          branch_code: branchCode,
+          doc_type: "KHAC",
+          doc_date: docDate,
+          bundle_name: folderName,
+          vin,
+          customer_name: customerName,
+          note,
+          files: [upRes.file],
+        });
+        createdDoc = fin.document;
+      }
+      if (createdDoc) {
+        state.allDocs.unshift(createdDoc);
         recomputeStatsFromDocs();
       }
       closeModal("customer-modal");
-      showToast("Đã tạo hồ sơ khách hàng!", "success");
+      showToast("Đã tạo thư mục hồ sơ khách hàng!", "success");
       await loadDocuments();
     } catch (err) {
       $("customer-error").textContent = err.message;
