@@ -185,6 +185,9 @@
             <input id="global-date-day" type="date" class="input-xs hidden" />
             <input id="global-date-month" type="month" class="input-xs hidden" />
             <select id="global-date-year" class="input-xs hidden"></select>
+            <select id="global-purchase-branch" class="input-xs" title="Lọc theo nơi mua xe">
+              <option value="">Mua xe ở: Tất cả</option>
+            </select>
           </div>
         </section>
 
@@ -227,6 +230,10 @@
               </div>
             </div>
             <div class="locker-actions">
+              <button id="btn-open-customer" type="button" class="btn btn-outline hidden">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="23" y1="11" x2="17" y2="11"/></svg>
+                <span>Tạo hồ sơ khách hàng</span>
+              </button>
               <a id="btn-open-drive" href="#" target="_blank" rel="noopener" class="btn btn-outline hidden">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
                 <span>Mở thư mục Drive</span>
@@ -252,6 +259,9 @@
               <input id="locker-date-day" type="date" class="input-xs hidden" />
               <input id="locker-date-month" type="month" class="input-xs hidden" />
               <select id="locker-date-year" class="input-xs hidden"></select>
+              <select id="locker-purchase-branch" class="input-xs" title="Lọc theo nơi mua xe">
+                <option value="">Mua xe ở: Tất cả</option>
+              </select>
             </div>
           </div>
 
@@ -352,9 +362,15 @@
             <input id="up-customer" type="text" placeholder="VD: Nguyễn Văn A" />
           </div>
         </div>
-        <div class="field">
-          <label for="up-note">Ghi chú TVBH</label>
-          <input id="up-note" type="text" placeholder="Ghi chú thêm (nếu có)" />
+        <div class="field-row">
+          <div class="field">
+            <label for="up-purchase-branch">Mua xe ở</label>
+            <select id="up-purchase-branch"></select>
+          </div>
+          <div class="field">
+            <label for="up-note">Ghi chú TVBH</label>
+            <input id="up-note" type="text" placeholder="Ghi chú thêm (nếu có)" />
+          </div>
         </div>
         <div class="field">
           <label>Chọn 1 thư mục lớn chứa tất cả giấy tờ (hỗ trợ file &gt;20MB tới 500MB) *</label>
@@ -378,6 +394,42 @@
         <div class="modal-footer">
           <button type="button" class="btn btn-ghost" data-close="upload-modal">Hủy</button>
           <button type="submit" id="btn-submit-upload" class="btn btn-primary">Tải lên ngay</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- CREATE CUSTOMER PROFILE MODAL -->
+  <div id="customer-modal" class="modal hidden">
+    <div class="modal-backdrop" data-close="customer-modal"></div>
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>Tạo hồ sơ khách hàng</h3>
+        <button type="button" class="btn-close" data-close="customer-modal">✕</button>
+      </div>
+      <form id="customer-form">
+        <div class="field">
+          <label for="cust-name">Tên Khách Hàng *</label>
+          <input id="cust-name" type="text" placeholder="VD: Nguyễn Văn A" required />
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label for="cust-cccd">CCCD</label>
+            <input id="cust-cccd" type="text" placeholder="VD: 042098001234" />
+          </div>
+          <div class="field">
+            <label for="cust-purchase-branch">Mua xe ở *</label>
+            <select id="cust-purchase-branch" required></select>
+          </div>
+        </div>
+        <div class="field">
+          <label for="cust-address">Địa chỉ</label>
+          <input id="cust-address" type="text" placeholder="VD: TP Hà Tĩnh, Hà Tĩnh" />
+        </div>
+        <div id="customer-error" class="error-box hidden"></div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-ghost" data-close="customer-modal">Hủy</button>
+          <button type="submit" id="btn-submit-customer" class="btn btn-primary">Tạo hồ sơ khách hàng</button>
         </div>
       </form>
     </div>

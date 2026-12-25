@@ -967,3 +967,49 @@ body {
   outline: 2px dashed var(--cobalt-600);
   outline-offset: -4px;
 }
+
+.cust-meta-line {
+  font-size: 11.5px;
+  color: var(--muted);
+  margin-top: 2px;
+  line-height: 1.35;
+}
+
+.purchase-tag {
+  display: inline-block;
+  margin-top: 4px;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: #eff6ff;
+  color: var(--cobalt-700);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.customer-profile-card {
+  width: 100%;
+  padding: 16px 18px;
+  background: #fff;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.customer-profile-card h4 {
+  margin: 0 0 4px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.customer-profile-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13px;
+  padding-bottom: 6px;
+  border-bottom: 1px dashed var(--border);
+}
+
+.customer-profile-row span { color: var(--muted); }
+.customer-profile-row strong { color: var(--text); text-align: right; }

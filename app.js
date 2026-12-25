@@ -4,6 +4,63 @@ const SMALL_FALLBACK_MAX = 15 * 1024 * 1024; // 15MB
 const SKIP_NAMES = new Set([".ds_store", "thumbs.db", "desktop.ini"]);
 const BOOT_CACHE_KEY = "locker_boot_v2";
 
+const ALL_KHAY = [
+  { code: "01", name: "Khay 01 - VinFast Hà Tĩnh" },
+  { code: "02", name: "Khay 02 - VinFast Kỳ Anh" },
+  { code: "03", name: "Khay 03 - VinFast Hồng Lĩnh" },
+  { code: "05", name: "Khay 05 - VinFast Thạch Long" },
+  { code: "06", name: "Khay 06 - VinFast Củ Chi" },
+  { code: "08", name: "Khay 08 - VinFast Bình Dương" },
+  { code: "09", name: "Khay 09 - VinFast Nghi Xuân" },
+  { code: "10", name: "Khay 10 - VinFast Trần Phú" },
+];
+const KHAY_MAP = Object.fromEntries(ALL_KHAY.map((k) => [k.code, k.name]));
+
+function utf8ToBase64(str) {
+  const bytes = new TextEncoder().encode(String(str || ""));
+  let bin = "";
+  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+  return btoa(bin);
+}
+
+function parseCustomerMeta(doc) {
+  const note = String(doc?.note || "");
+  const parts = note.split("|").map((p) => p.trim()).filter(Boolean);
+  let cccd = "";
+  let address = "";
+  let purchaseCode = "";
+  const extra = [];
+  for (const part of parts) {
+    const mCccd = part.match(/^CCCD:\s*(.+)$/i);
+    if (mCccd) { cccd = mCccd[1].trim(); continue; }
+    const mAddr = part.match(/^Địa chỉ:\s*(.+)$/i);
+    if (mAddr) { address = mAddr[1].trim(); continue; }
+    const mBuy = part.match(/^Mua xe ở:\s*(\d{2})/i);
+    if (mBuy) { purchaseCode = mBuy[1].trim(); continue; }
+    extra.push(part);
+  }
+  const effectiveCode = purchaseCode || String(doc?.branch_code || "");
+  const isCustomerProfile =
+    /^HSKH\s*-/i.test(String(doc?.original_filename || "")) || Boolean(cccd || address);
+  return {
+    cccd,
+    address,
+    purchaseCode: effectiveCode,
+    purchaseName: KHAY_MAP[effectiveCode] || (effectiveCode ? `Khay ${effectiveCode}` : ""),
+    cleanNote: extra.join(" | "),
+    isCustomerProfile,
+  };
+}
+
+function buildPurchaseNote(baseNote, { cccd = "", address = "", purchaseCode = "" } = {}) {
+  const segs = [];
+  if (cccd.trim()) segs.push(`CCCD: ${cccd.trim()}`);
+  if (address.trim()) segs.push(`Địa chỉ: ${address.trim()}`);
+  if (purchaseCode && KHAY_MAP[purchaseCode]) segs.push(`Mua xe ở: ${purchaseCode} - ${KHAY_MAP[purchaseCode]}`);
+  if (baseNote && baseNote.trim()) segs.push(baseNote.trim());
+  return segs.join(" | ");
+}
+
 const state = {
   token: sessionStorage.getItem("locker_token") || "",
   user: null,
@@ -401,6 +458,13 @@ function populateSelects() {
   $("global-date-month").value = todayYmd().slice(0, 7);
   $("locker-date-month").value = todayYmd().slice(0, 7);
 
+  const khayOpts = ALL_KHAY.map((k) => `<option value="${k.code}">${escapeHtml(k.name)}</option>`).join("");
+  if ($("cust-purchase-branch")) $("cust-purchase-branch").innerHTML = khayOpts;
+  if ($("up-purchase-branch")) $("up-purchase-branch").innerHTML = khayOpts;
+  const filterKhayOpts = `<option value="">Mua xe ở: Tất cả</option>` + khayOpts;
+  if ($("locker-purchase-branch")) $("locker-purchase-branch").innerHTML = filterKhayOpts;
+  if ($("global-purchase-branch")) $("global-purchase-branch").innerHTML = filterKhayOpts;
+
   renderUploadDocTypePills();
 }
 
@@ -597,12 +661,14 @@ async function openTvbhLocker(branch, tvbh) {
   $("locker-subtitle").textContent = branch ? branch.name : "";
   $("locker-q").value = "";
   $("locker-status").value = "";
+  if ($("locker-purchase-branch")) $("locker-purchase-branch").value = "";
 
   const canUpload =
     state.user.role === "admin" ||
     state.user.role === "manager" ||
     state.user.user_name.toLowerCase() === tvbh.user_name.toLowerCase();
   $("btn-open-upload").classList.toggle("hidden", !canUpload);
+  $("btn-open-customer")?.classList.toggle("hidden", !canUpload);
 
   const driveBtn = $("btn-open-drive");
   if (state.user.role !== "tvbh" && tvbh.drive_folder_link) {
@@ -644,6 +710,7 @@ async function triggerGlobalSearch() {
   $("locker-section").classList.remove("hidden");
   $("locker-avatar").textContent = "TK";
   $("btn-open-upload").classList.add("hidden");
+  $("btn-open-customer")?.classList.add("hidden");
   $("btn-open-drive").classList.add("hidden");
   $("btn-global-clear").classList.remove("hidden");
   $("locker-title").textContent = "Kết quả tìm kiếm hồ sơ";
@@ -659,6 +726,7 @@ async function loadDocuments() {
   let docType = "";
   let status = "";
   let dateFilter = "";
+  let purchaseBranch = "";
   let q = "";
 
   if (state.globalMode) {
@@ -667,6 +735,7 @@ async function loadDocuments() {
     docType = $("global-doctype").value;
     status = $("global-status").value;
     dateFilter = getDateFilterValue("global");
+    purchaseBranch = $("global-purchase-branch")?.value || "";
   } else {
     if (state.selectedBranch) branchCode = state.selectedBranch.code;
     if (state.selectedTvbh) tvbhUsername = state.selectedTvbh.user_name;
@@ -674,6 +743,7 @@ async function loadDocuments() {
     q = $("locker-q").value.trim();
     status = $("locker-status").value;
     dateFilter = getDateFilterValue("locker");
+    purchaseBranch = $("locker-purchase-branch")?.value || "";
   }
 
   const rawQ = q.toLowerCase();
@@ -684,10 +754,12 @@ async function loadDocuments() {
     if (docType && d.doc_type !== docType) return false;
     if (status && d.status !== status) return false;
     if (dateFilter && String(d.doc_date || "").indexOf(dateFilter) !== 0) return false;
+    if (purchaseBranch && parseCustomerMeta(d).purchaseCode !== purchaseBranch) return false;
     if (q) {
       const hit =
         String(d.vin || "").toLowerCase().includes(rawQ) ||
         normalizeVn(d.customer_name || "").includes(normQ) ||
+        normalizeVn(d.note || "").includes(normQ) ||
         normalizeVn(d.tvbh_fullname || "").includes(normQ) ||
         String(d.tvbh_username || "").toLowerCase().includes(rawQ) ||
         String(d.original_filename || "").toLowerCase().includes(rawQ);
@@ -741,20 +813,26 @@ function renderDocTable(items) {
 
       const fileCount = doc.file_count || (Array.isArray(doc.files) ? doc.files.length : 1);
       const docDateStr = formatDateVi(doc.doc_date || (doc.created_at || "").slice(0, 10));
+      const cMeta = parseCustomerMeta(doc);
 
       return `
         <tr>
-          <td><span class="badge badge-indigo">${escapeHtml(docTypeLabel(doc.doc_type))}</span></td>
+          <td><span class="badge ${cMeta.isCustomerProfile ? "badge-blue" : "badge-indigo"}">${cMeta.isCustomerProfile ? "Hồ sơ KH" : escapeHtml(docTypeLabel(doc.doc_type))}</span></td>
           <td>
             <button type="button" class="file-link-btn" onclick="openDrawer(${doc.id})" title="Bấm để mở bộ hồ sơ">
               ${fileCount > 1 ? `<span class="ext-badge ext-img">${fileCount} FILE</span>` : fileExtBadge(doc.original_filename)}
               <span>${escapeHtml(doc.original_filename)}</span>
             </button>
-            <div class="muted">${formatBytes(doc.file_size)}${doc.note ? " · " + escapeHtml(doc.note) : ""}</div>
+            <div class="muted">${formatBytes(doc.file_size)}${cMeta.cleanNote ? " · " + escapeHtml(cMeta.cleanNote) : ""}</div>
           </td>
           <td class="mono">${escapeHtml(docDateStr)}</td>
           <td>${doc.vin ? `<span class="vin-chip" onclick="copyVin('${escapeHtml(doc.vin)}')" title="Bấm để copy VIN">${escapeHtml(doc.vin)}</span>` : "—"}</td>
-          <td>${escapeHtml(doc.customer_name || "—")}</td>
+          <td>
+            <div>${escapeHtml(doc.customer_name || "—")}</div>
+            ${cMeta.cccd ? `<div class="cust-meta-line">CCCD: ${escapeHtml(cMeta.cccd)}</div>` : ""}
+            ${cMeta.address ? `<div class="cust-meta-line">ĐC: ${escapeHtml(cMeta.address)}</div>` : ""}
+            ${cMeta.purchaseName ? `<span class="purchase-tag">Mua ở: ${escapeHtml(cMeta.purchaseName)}</span>` : ""}
+          </td>
           <td>
             <div>${escapeHtml(doc.tvbh_fullname)}</div>
             <div class="muted">${escapeHtml(doc.tvbh_username)}</div>
@@ -863,13 +941,17 @@ async function openDrawer(docId) {
     web_link: doc.drive_web_link,
   }];
 
+  const cMeta = parseCustomerMeta(doc);
   $("drawer-title").textContent = doc.original_filename;
-  $("drawer-subtitle").textContent = `${docTypeLabel(doc.doc_type)} · ${files.length} file · ${formatBytes(doc.file_size)}`;
+  $("drawer-subtitle").textContent = `${cMeta.isCustomerProfile ? "Hồ sơ khách hàng" : docTypeLabel(doc.doc_type)} · ${files.length} file · ${formatBytes(doc.file_size)}`;
   $("drawer-meta").innerHTML = `
     <div class="meta-item"><span>Ngày chứng từ</span><strong>${escapeHtml(formatDateVi(doc.doc_date))}</strong></div>
     <div class="meta-item"><span>Số khung (VIN)</span><strong>${escapeHtml(doc.vin || "—")}</strong></div>
     <div class="meta-item"><span>Khách hàng</span><strong>${escapeHtml(doc.customer_name || "—")}</strong></div>
-    <div class="meta-item"><span>TVBH</span><strong>${escapeHtml(doc.tvbh_fullname)} (${escapeHtml(doc.tvbh_username)})</strong></div>`;
+    <div class="meta-item"><span>TVBH</span><strong>${escapeHtml(doc.tvbh_fullname)} (${escapeHtml(doc.tvbh_username)})</strong></div>
+    ${cMeta.cccd ? `<div class="meta-item"><span>CCCD</span><strong>${escapeHtml(cMeta.cccd)}</strong></div>` : ""}
+    ${cMeta.address ? `<div class="meta-item"><span>Địa chỉ</span><strong>${escapeHtml(cMeta.address)}</strong></div>` : ""}
+    ${cMeta.purchaseName ? `<div class="meta-item"><span>Mua xe ở</span><strong>${escapeHtml(cMeta.purchaseName)}</strong></div>` : ""}`;
 
   const isAccountant = state.user.role === "accountant" || state.user.role === "admin";
   $("drawer-accountant-box").classList.toggle("hidden", !isAccountant);
@@ -904,6 +986,17 @@ async function openDrawer(docId) {
   }
 
   $("preview-drawer").classList.remove("hidden");
+  if (cMeta.isCustomerProfile && files.length === 1 && /\.txt$/i.test(files[0].name || "")) {
+    $("drawer-preview-box").innerHTML = `
+      <div class="customer-profile-card">
+        <h4>Thông tin hồ sơ khách hàng</h4>
+        <div class="customer-profile-row"><span>Tên Khách Hàng</span><strong>${escapeHtml(doc.customer_name || "—")}</strong></div>
+        <div class="customer-profile-row"><span>CCCD</span><strong>${escapeHtml(cMeta.cccd || "—")}</strong></div>
+        <div class="customer-profile-row"><span>Địa chỉ</span><strong>${escapeHtml(cMeta.address || "—")}</strong></div>
+        <div class="customer-profile-row"><span>Mua xe ở</span><strong>${escapeHtml(cMeta.purchaseName || "—")}</strong></div>
+      </div>`;
+    return;
+  }
   const firstPreviewableIdx = files.findIndex((f) => /\.(pdf|png|jpg|jpeg|webp)$/i.test(f.name));
   const targetIdx = firstPreviewableIdx !== -1 ? firstPreviewableIdx : 0;
   await previewBundleFile(doc.id, files[targetIdx], targetIdx);
@@ -958,6 +1051,16 @@ async function deleteDoc(docId) {
 function openModal(id) { $(id).classList.remove("hidden"); }
 function closeModal(id) { $(id).classList.add("hidden"); }
 
+function openCustomerModal() {
+  $("customer-error").classList.add("hidden");
+  $("customer-form").reset();
+  if ($("cust-purchase-branch")) {
+    $("cust-purchase-branch").value = state.selectedBranch?.code || state.user?.primary_branch || "01";
+  }
+  openModal("customer-modal");
+  $("cust-name")?.focus();
+}
+
 function openUploadModal() {
   $("upload-error").classList.add("hidden");
   $("upload-progress-wrap").classList.add("hidden");
@@ -965,6 +1068,9 @@ function openUploadModal() {
   $("upload-form").reset();
   $("up-doctype").value = "CLAIM";
   $("up-doc-date").value = todayYmd();
+  if ($("up-purchase-branch")) {
+    $("up-purchase-branch").value = state.selectedBranch?.code || state.user?.primary_branch || "01";
+  }
   state.uploadQueue = [];
   renderUploadDocTypePills();
   renderUploadQueue();
@@ -1219,13 +1325,15 @@ document.addEventListener("DOMContentLoaded", async () => {
     $("global-doctype").value = "";
     $("global-status").value = "";
     $("global-date-mode").value = "";
+    if ($("global-purchase-branch")) $("global-purchase-branch").value = "";
     syncDateInputs("global");
     loadBranchesView();
   });
 
   $("global-date-mode").addEventListener("change", () => syncDateInputs("global"));
-  ["locker-date-mode", "locker-date-day", "locker-date-month", "locker-date-year"].forEach((id) => {
-    $(id).addEventListener("change", () => {
+  $("global-purchase-branch")?.addEventListener("change", triggerGlobalSearch);
+  ["locker-date-mode", "locker-date-day", "locker-date-month", "locker-date-year", "locker-purchase-branch"].forEach((id) => {
+    $(id)?.addEventListener("change", () => {
       if (id === "locker-date-mode") syncDateInputs("locker");
       loadDocuments();
     });
@@ -1239,6 +1347,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   $("locker-status").addEventListener("change", loadDocuments);
 
   $("btn-open-upload").addEventListener("click", openUploadModal);
+  $("btn-open-customer")?.addEventListener("click", openCustomerModal);
   $("btn-pick-files").addEventListener("click", () => $("up-files").click());
   $("btn-pick-folder").addEventListener("click", () => $("up-folder").click());
 
@@ -1287,7 +1396,9 @@ document.addEventListener("DOMContentLoaded", async () => {
       bundle_name: bundleName,
       vin: $("up-vin").value.trim().toUpperCase(),
       customer_name: $("up-customer").value.trim(),
-      note: $("up-note").value.trim(),
+      note: buildPurchaseNote($("up-note").value.trim(), {
+        purchaseCode: $("up-purchase-branch")?.value || "",
+      }),
       tvbh_username: state.selectedTvbh ? state.selectedTvbh.user_name : "",
     };
 
@@ -1358,6 +1469,63 @@ document.addEventListener("DOMContentLoaded", async () => {
     } finally {
       btn.disabled = false;
       btn.textContent = "Tải lên ngay";
+    }
+  });
+
+  $("customer-form")?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    $("customer-error").classList.add("hidden");
+    const customerName = $("cust-name").value.trim();
+    const cccd = $("cust-cccd").value.trim();
+    const address = $("cust-address").value.trim();
+    const purchaseCode = $("cust-purchase-branch").value;
+    if (!customerName || !purchaseCode) {
+      $("customer-error").textContent = "Vui lòng nhập Tên Khách Hàng và chọn nơi mua xe.";
+      $("customer-error").classList.remove("hidden");
+      return;
+    }
+
+    const branchCode = state.selectedBranch ? state.selectedBranch.code : state.user.primary_branch;
+    const tvbhUsername = state.selectedTvbh ? state.selectedTvbh.user_name : state.user.user_name;
+    const purchaseName = KHAY_MAP[purchaseCode] || `Khay ${purchaseCode}`;
+    const note = buildPurchaseNote("", { cccd, address, purchaseCode });
+    const content = [
+      "HỒ SƠ KHÁCH HÀNG",
+      `Tên Khách Hàng: ${customerName}`,
+      `CCCD: ${cccd || "—"}`,
+      `Địa chỉ: ${address || "—"}`,
+      `Mua xe ở: ${purchaseName}`,
+      `Ngày tạo: ${todayYmd()}`,
+    ].join("\n");
+
+    const btn = $("btn-submit-customer");
+    btn.disabled = true;
+    btn.textContent = "Đang tạo...";
+    try {
+      const res = await gasCall("upload_small", {
+        branch_code: branchCode,
+        tvbh_username: tvbhUsername,
+        doc_type: "KHAC",
+        customer_name: customerName,
+        subfolder_path: customerName,
+        filename: `HSKH - ${customerName}.txt`,
+        content_type: "text/plain;charset=utf-8",
+        data_base64: utf8ToBase64(content),
+        note,
+      });
+      if (res.document) {
+        state.allDocs.unshift(res.document);
+        recomputeStatsFromDocs();
+      }
+      closeModal("customer-modal");
+      showToast("Đã tạo hồ sơ khách hàng!", "success");
+      await loadDocuments();
+    } catch (err) {
+      $("customer-error").textContent = err.message;
+      $("customer-error").classList.remove("hidden");
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "Tạo hồ sơ khách hàng";
     }
   });
 
