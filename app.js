@@ -334,6 +334,7 @@ function showApp(bootData, isInitial = true) {
   populateSelects();
   $("chat-fab")?.classList.remove("hidden");
   initChatbotUi();
+  initNotificationsUi();
 
   if (state.user.role === "tvbh") {
     $("global-search-panel").classList.add("hidden");
@@ -2089,4 +2090,113 @@ async function handleChatSubmit(text) {
   }
   const msgs = $("chat-messages");
   if (msgs) msgs.scrollTop = msgs.scrollHeight;
+}
+
+let notifInitialized = false;
+const NOTIF_SEEN_KEY = "portal_notif_seen_ids";
+
+function getSeenNotifIds() {
+  try {
+    const arr = JSON.parse(localStorage.getItem(NOTIF_SEEN_KEY) || "[]");
+    return new Set(Array.isArray(arr) ? arr : []);
+  } catch {
+    return new Set();
+  }
+}
+
+function saveSeenNotifIds(set) {
+  try {
+    localStorage.setItem(NOTIF_SEEN_KEY, JSON.stringify(Array.from(set)));
+  } catch {}
+}
+
+function renderNotifications() {
+  const items = Array.isArray(CFG.NOTIFICATIONS) ? CFG.NOTIFICATIONS : [];
+  const seen = getSeenNotifIds();
+  const unreadCount = items.filter((n) => !seen.has(n.id)).length;
+  const badge = $("notif-badge");
+  if (badge) {
+    badge.textContent = String(unreadCount);
+    badge.classList.toggle("hidden", unreadCount === 0);
+  }
+  const list = $("notif-list");
+  if (!list) return;
+  if (!items.length) {
+    list.innerHTML = `<div class="empty-state" style="padding:20px"><p>Chưa có thông báo mới.</p></div>`;
+    return;
+  }
+  list.innerHTML = items
+    .map(
+      (n) => `
+      <button type="button" class="notif-item ${seen.has(n.id) ? "" : "unread"}" data-notif-id="${escapeHtml(n.id)}">
+        <div class="notif-item-top">
+          <span class="notif-tag">${escapeHtml(n.tag || "Cập nhật")}</span>
+          <span class="notif-date">${escapeHtml(n.date || "")}</span>
+        </div>
+        <div class="notif-title">${escapeHtml(n.title || "")}</div>
+        <div class="notif-body">${escapeHtml(n.body || "")}</div>
+      </button>`
+    )
+    .join("");
+
+  list.querySelectorAll(".notif-item").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const id = btn.dataset.notifId;
+      const item = items.find((x) => x.id === id);
+      const s = getSeenNotifIds();
+      if (id) {
+        s.add(id);
+        saveSeenNotifIds(s);
+      }
+      renderNotifications();
+      $("notif-panel")?.classList.add("hidden");
+      if (item?.action === "open_cyber_chat") {
+        $("chat-panel")?.classList.remove("hidden");
+        setChatMode("cyber");
+        $("chat-input")?.focus();
+      }
+    });
+  });
+}
+
+function initNotificationsUi() {
+  if (notifInitialized) {
+    renderNotifications();
+    return;
+  }
+  notifInitialized = true;
+  renderNotifications();
+
+  const btn = $("btn-notifications");
+  const panel = $("notif-panel");
+  const wrap = $("notif-wrap");
+  if (!btn || !panel) return;
+
+  btn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    panel.classList.toggle("hidden");
+  });
+
+  $("btn-notif-read-all")?.addEventListener("click", () => {
+    const items = Array.isArray(CFG.NOTIFICATIONS) ? CFG.NOTIFICATIONS : [];
+    const s = getSeenNotifIds();
+    items.forEach((n) => s.add(n.id));
+    saveSeenNotifIds(s);
+    renderNotifications();
+  });
+
+  document.addEventListener("click", (e) => {
+    if (wrap && !wrap.contains(e.target)) panel.classList.add("hidden");
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") panel.classList.add("hidden");
+  });
+
+  const items = Array.isArray(CFG.NOTIFICATIONS) ? CFG.NOTIFICATIONS : [];
+  const seen = getSeenNotifIds();
+  const latestUnseen = items.find((n) => !seen.has(n.id));
+  if (latestUnseen && !sessionStorage.getItem("portal_notif_toasted")) {
+    sessionStorage.setItem("portal_notif_toasted", "1");
+    showToast(`🔔 ${latestUnseen.title}`, "info");
+  }
 }
