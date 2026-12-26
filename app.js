@@ -1604,6 +1604,8 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
   });
 
+  initNotificationsUi();
+
   if (state.token) {
     let hydrated = false;
     try {
@@ -2113,7 +2115,9 @@ function saveSeenNotifIds(set) {
 function renderNotifications() {
   const items = Array.isArray(CFG.NOTIFICATIONS) ? CFG.NOTIFICATIONS : [];
   const seen = getSeenNotifIds();
-  const unreadCount = items.filter((n) => !seen.has(n.id)).length;
+  const unreadItems = items.filter((n) => !seen.has(n.id));
+  const readItems = items.filter((n) => seen.has(n.id));
+  const unreadCount = unreadItems.length;
   const badge = $("notif-badge");
   if (badge) {
     badge.textContent = String(unreadCount);
@@ -2125,19 +2129,42 @@ function renderNotifications() {
     list.innerHTML = `<div class="empty-state" style="padding:20px"><p>Chưa có thông báo mới.</p></div>`;
     return;
   }
-  list.innerHTML = items
-    .map(
-      (n) => `
-      <button type="button" class="notif-item ${seen.has(n.id) ? "" : "unread"}" data-notif-id="${escapeHtml(n.id)}">
-        <div class="notif-item-top">
-          <span class="notif-tag">${escapeHtml(n.tag || "Cập nhật")}</span>
-          <span class="notif-date">${escapeHtml(n.date || "")}</span>
+
+  const aiIcon = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2a4 4 0 0 1 4 4v2h2a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2V6a4 4 0 0 1 4-4z"/><circle cx="9" cy="14" r="1"/><circle cx="15" cy="14" r="1"/></svg>`;
+  const portalIcon = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>`;
+
+  const renderItem = (n, isUnread) => {
+    const tag = String(n.tag || "Cập nhật");
+    const isAi = n.action === "open_cyber_chat" || /kế toán|ai/i.test(tag);
+    return `
+      <button type="button" class="notif-item ${isUnread ? "unread" : ""}" data-notif-id="${escapeHtml(n.id)}">
+        <span class="notif-dot" aria-hidden="true"></span>
+        <span class="notif-avatar ${isAi ? "ai" : "portal"}">${isAi ? aiIcon : portalIcon}</span>
+        <div class="notif-content">
+          <div class="notif-title">${escapeHtml(n.title || "")}</div>
+          <div class="notif-body">${escapeHtml(n.body || "")}</div>
+          <div class="notif-meta">
+            <span>${escapeHtml(tag)}</span>
+            <span>·</span>
+            <span>${escapeHtml(n.date || "")}</span>
+          </div>
         </div>
-        <div class="notif-title">${escapeHtml(n.title || "")}</div>
-        <div class="notif-body">${escapeHtml(n.body || "")}</div>
-      </button>`
-    )
-    .join("");
+      </button>`;
+  };
+
+  let html = "";
+  if (unreadItems.length) {
+    html += `<div class="notif-section-label">Mới cập nhật</div>`;
+    html += unreadItems.map((n) => renderItem(n, true)).join("");
+  }
+  if (unreadItems.length && readItems.length) {
+    html += `<div class="notif-section-divider"></div>`;
+  }
+  if (readItems.length) {
+    html += `<div class="notif-section-label">Các thông báo khác</div>`;
+    html += readItems.map((n) => renderItem(n, false)).join("");
+  }
+  list.innerHTML = html;
 
   list.querySelectorAll(".notif-item").forEach((btn) => {
     btn.addEventListener("click", () => {
@@ -2150,6 +2177,7 @@ function renderNotifications() {
       }
       renderNotifications();
       $("notif-panel")?.classList.add("hidden");
+      $("btn-notifications")?.setAttribute("aria-expanded", "false");
       if (item?.action === "open_cyber_chat") {
         $("chat-panel")?.classList.remove("hidden");
         setChatMode("cyber");
@@ -2174,7 +2202,9 @@ function initNotificationsUi() {
 
   btn.addEventListener("click", (e) => {
     e.stopPropagation();
-    panel.classList.toggle("hidden");
+    const isHidden = panel.classList.toggle("hidden");
+    btn.setAttribute("aria-expanded", String(!isHidden));
+    if (!isHidden) renderNotifications();
   });
 
   $("btn-notif-read-all")?.addEventListener("click", () => {
@@ -2186,10 +2216,16 @@ function initNotificationsUi() {
   });
 
   document.addEventListener("click", (e) => {
-    if (wrap && !wrap.contains(e.target)) panel.classList.add("hidden");
+    if (wrap && !wrap.contains(e.target)) {
+      panel.classList.add("hidden");
+      btn.setAttribute("aria-expanded", "false");
+    }
   });
   document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape") panel.classList.add("hidden");
+    if (e.key === "Escape") {
+      panel.classList.add("hidden");
+      btn.setAttribute("aria-expanded", "false");
+    }
   });
 
   const items = Array.isArray(CFG.NOTIFICATIONS) ? CFG.NOTIFICATIONS : [];
