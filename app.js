@@ -1822,7 +1822,7 @@ function setChatMode(mode) {
         ? ["Hồ sơ mới nộp", "Hồ sơ thiếu", "Hồ sơ hôm nay", "Thống kê hồ sơ"]
         : ["Thống kê hồ sơ", "Hồ sơ thiếu", "Hồ sơ hôm nay", "CLAIM tháng này"])
     : (isAcc
-        ? ["Chi phí 641/642/811 tháng này", "Sổ chi tiết 341 tháng này", "Tra phiếu ra cổng", "help"]
+        ? ["Chi phí 641/642/811 tháng này", "Quét 3357 tháng này", "Sổ chi tiết 341 tháng này", "Tra phiếu ra cổng", "help"]
         : ["Ký mới tháng này", "Thưởng phạt phụ kiện", "Tài khoản của tôi", "help"]);
 
   $("chat-chips").innerHTML = chips
